@@ -69,6 +69,11 @@ export function ExportSettingsSheet({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    if (file.size > 512 * 1024) {
+      setImportError('File is too large (maximum 512 KB JSON supported).')
+      e.target.value = ''
+      return
+    }
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {

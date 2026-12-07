@@ -1,10 +1,12 @@
 import { autoLayoutNodes } from '@/lib/layout'
-import { DETAIL_LEVEL_META, normalizeModuleType } from '@/lib/modules'
+import { DETAIL_LEVEL_META, GROUP_COLOR_META, normalizeModuleType } from '@/lib/modules'
 import type {
   DesignDetailLevel,
   DesignEdge,
+  DesignGroup,
   DesignNode,
   GenerationResponse,
+  GroupColorId,
   ModuleType,
 } from '@/types/design'
 
@@ -319,64 +321,6 @@ export async function generateDesign(
   })
 
   if (res.status === 404) {
-    const clientGeminiKey = (
-      (import.meta.env as Record<string, string | undefined>).VITE_GEMINI_API_KEY ?? ''
-    ).trim()
-    if (clientGeminiKey) {
-      const models = [
-        'gemini-3-flash-preview',
-        'gemini-3.8-flash',
-        'gemini-3.7-flash',
-        'gemini-3-pro-preview',
-        'gemini-2.5-flash',
-      ]
-      for (const model of models) {
-        const gRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(clientGeminiKey)}`,
-          {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              contents: [
-                {
-                  role: 'user',
-                  parts: [
-                    {
-                      text: `Design a ${detailLevel}-level system architecture as strict JSON { "summary": string, "flow": string[], "components": [{ "id": string, "name": string, "type": "client"|"api_gateway"|"load_balancer"|"auth"|"service"|"cache"|"queue"|"database"|"postgres_sql"|"mongodb_nosql"|"vector_db"|"object_storage"|"search"|"notifications"|"monitoring"|"aws_lambda"|"aws_ec2"|"aws_s3"|"aws_rds"|"aws_dynamodb"|"aws_sqs_sns"|"aws_cloudfront"|"docker"|"kubernetes"|"n8n"|"webhook"|"cron"|"ai_agent", "desc": string }], "links": [{ "from": string, "to": string, "label": string }] } for: ${normalizedDescription.trim()}`,
-                    },
-                  ],
-                },
-              ],
-              generationConfig: {
-                temperature: 0.35,
-                maxOutputTokens: 3200,
-                responseMimeType: 'application/json',
-              },
-            }),
-          },
-        )
-        if (gRes.ok) {
-          const gJson = (await gRes.json()) as {
-            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
-          }
-          const raw =
-            gJson.candidates?.[0]?.content?.parts
-              ?.map((p) => p.text ?? '')
-              .join('')
-              .trim() ?? ''
-          const cleaned = raw.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim()
-          const s = cleaned.indexOf('{')
-          const e = cleaned.lastIndexOf('}')
-          if (s !== -1 && e > s) {
-            const parsed = JSON.parse(cleaned.slice(s, e + 1)) as ServerGeneratePayload
-            return hydrateGenerationResponse({ ...parsed, provider: 'gemini', model }, detailLevel)
-          }
-        } else if (gRes.status !== 404) {
-          break
-        }
-      }
-    }
-
     return hydrateGenerationResponse(
       synthesizeLocalArchitecture(normalizedDescription.trim(), detailLevel),
       detailLevel,
@@ -415,4 +359,130 @@ export function exportToMermaid(nodes: DesignNode[], edges: DesignEdge[]): strin
     lines.push(`  ${safeId(edge.from)} -->${labelPart} ${safeId(edge.to)}`)
   }
   return lines.join('\n')
+}
+
+export interface SanitizedWorkspace {
+  prompt: string
+  detailLevel: DesignDetailLevel
+  nodes: DesignNode[]
+  edges: DesignEdge[]
+  groups: DesignGroup[]
+  summary: string
+  flow: string[]
+}
+
+const UNSAFE_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function parseJsonSafe(rawText: string): unknown {
+  return JSON.parse(rawText, (key, value) => (UNSAFE_JSON_KEYS.has(key) ? undefined : value))
+}
+
+function clampCoord(val: unknown, fallback = 0): number {
+  return typeof val === 'number' && Number.isFinite(val)
+    ? Math.max(-20000, Math.min(20000, Math.round(val)))
+    : fallback
+}
+
+export function sanitizeWorkspaceObject(raw: unknown): SanitizedWorkspace | null {
+  if (!raw || typeof raw !== 'object') return null
+  const record = raw as Record<string, unknown>
+  if (!Array.isArray(record.nodes) || !Array.isArray(record.edges)) return null
+
+  const seenNodeIds = new Set<string>()
+  const nodes: DesignNode[] = []
+
+  for (const item of record.nodes.slice(0, 250)) {
+    if (!item || typeof item !== 'object') continue
+    const n = item as Record<string, unknown>
+    const id = typeof n.id === 'string' ? n.id.trim().slice(0, 80) : ''
+    if (!id || seenNodeIds.has(id)) continue
+    seenNodeIds.add(id)
+    const rawType = typeof n.type === 'string' ? n.type : undefined
+    const name = typeof n.name === 'string' && n.name.trim() ? n.name.trim().slice(0, 120) : 'Module'
+    const desc = typeof n.desc === 'string' ? n.desc.trim().slice(0, 500) : ''
+    nodes.push({
+      id,
+      type: normalizeModuleType(rawType),
+      name,
+      desc,
+      x: clampCoord(n.x, 240),
+      y: clampCoord(n.y, 200),
+    })
+  }
+
+  const seenEdgeIds = new Set<string>()
+  const edges: DesignEdge[] = []
+  for (const item of record.edges.slice(0, 500)) {
+    if (!item || typeof item !== 'object') continue
+    const e = item as Record<string, unknown>
+    const from = typeof e.from === 'string' ? e.from.trim() : ''
+    const to = typeof e.to === 'string' ? e.to.trim() : ''
+    if (!from || !to || from === to || !seenNodeIds.has(from) || !seenNodeIds.has(to)) continue
+    const rawId =
+      typeof e.id === 'string' && e.id.trim()
+        ? e.id.trim().slice(0, 100)
+        : `edge_${from}_${to}`
+    if (seenEdgeIds.has(rawId)) continue
+    seenEdgeIds.add(rawId)
+    const label = typeof e.label === 'string' ? e.label.trim().slice(0, 80) : ''
+    const waypoint =
+      e.waypoint && typeof e.waypoint === 'object'
+        ? {
+            x: clampCoord((e.waypoint as Record<string, unknown>).x, 0),
+            y: clampCoord((e.waypoint as Record<string, unknown>).y, 0),
+          }
+        : undefined
+    const routeBend = e.routeBend === 'flip' ? 'flip' : e.routeBend === 'auto' ? 'auto' : undefined
+    edges.push({ id: rawId, from, to, label, ...(waypoint ? { waypoint } : {}), ...(routeBend ? { routeBend } : {}) })
+  }
+
+  const groups: DesignGroup[] = []
+  if (Array.isArray(record.groups)) {
+    const seenGroupIds = new Set<string>()
+    for (const item of record.groups.slice(0, 100)) {
+      if (!item || typeof item !== 'object') continue
+      const g = item as Record<string, unknown>
+      const id = typeof g.id === 'string' ? g.id.trim().slice(0, 80) : ''
+      if (!id || seenGroupIds.has(id)) continue
+      const rawMembers = Array.isArray(g.nodeIds) ? g.nodeIds : []
+      const nodeIds = rawMembers
+        .filter((nid): nid is string => typeof nid === 'string' && seenNodeIds.has(nid))
+      if (nodeIds.length === 0) continue
+      seenGroupIds.add(id)
+      const color =
+        typeof g.color === 'string' && g.color in GROUP_COLOR_META
+          ? (g.color as GroupColorId)
+          : 'indigo'
+      const name = typeof g.name === 'string' && g.name.trim() ? g.name.trim().slice(0, 80) : 'Group'
+      groups.push({ id, name, color, nodeIds: Array.from(new Set(nodeIds)) })
+    }
+  }
+
+  const detailLevel: DesignDetailLevel =
+    record.detailLevel === 'low' || record.detailLevel === 'mid' || record.detailLevel === 'high'
+      ? record.detailLevel
+      : 'mid'
+
+  const flow = Array.isArray(record.flow)
+    ? record.flow
+        .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        .map((s) => s.trim().slice(0, 300))
+        .slice(0, 12)
+    : []
+
+  return {
+    prompt: typeof record.prompt === 'string' ? record.prompt.slice(0, 4000) : '',
+    detailLevel,
+    nodes,
+    edges,
+    groups,
+    summary: typeof record.summary === 'string' ? record.summary.slice(0, 2000) : '',
+    flow,
+  }
+}
+
+export function sanitizeWorkspaceJson(rawText: string): SanitizedWorkspace | null {
+  if (typeof rawText !== 'string' || rawText.length > 512 * 1024) return null
+  const parsed = parseJsonSafe(rawText)
+  return sanitizeWorkspaceObject(parsed)
 }

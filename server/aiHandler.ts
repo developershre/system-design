@@ -25,17 +25,18 @@ Design accurate, clean, production-realistic software, cloud, and automation arc
 Always reply with strictly valid JSON matching the requested schema—no markdown fences, no commentary before or after.`
 
 function resolveGeminiConfig(env: Record<string, string | undefined>): ResolvedGeminiConfig | null {
-  const apiKey = (
-    env.GEMINI_API_KEY ||
-    env.GOOGLE_API_KEY ||
-    env.VITE_GEMINI_API_KEY ||
-    ''
-  ).trim()
+  // Never read VITE_* client-exposed keys on the server
+  const apiKey = (env.GEMINI_API_KEY || env.GOOGLE_API_KEY || '').trim()
 
   if (!apiKey) return null
 
   const model = (env.GEMINI_MODEL || env.AI_MODEL || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL
   return { apiKey, model }
+}
+
+function sanitizeUpstreamError(rawText: string, apiKey: string): string {
+  const scrubbed = apiKey ? rawText.split(apiKey).join('[REDACTED]') : rawText
+  return scrubbed.replace(/\b(AIza[0-9A-Za-z_-]{16,}|AQ\.[0-9A-Za-z_-]{12,})\b/g, '[REDACTED]').slice(0, 180)
 }
 
 function buildPrompt(description: string, detailLevel: DesignDetailLevel): string {
@@ -116,7 +117,9 @@ function scoreGeminiModel(modelId: string): number {
 
 async function discoverGeminiModels(apiKey: string): Promise<string[]> {
   try {
-    const res = await fetch(`${GEMINI_BASE_URL}/models?key=${encodeURIComponent(apiKey)}`)
+    const res = await fetch(`${GEMINI_BASE_URL}/models`, {
+      headers: { 'x-goog-api-key': apiKey },
+    })
     if (!res.ok) return []
     const payload = (await res.json()) as {
       models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>
@@ -142,11 +145,15 @@ async function discoverGeminiModels(apiKey: string): Promise<string[]> {
 
 async function postGeminiGenerate(
   endpoint: string,
+  apiKey: string,
   userPrompt: string,
 ): Promise<{ ok: boolean; status: number; text: string; errorText: string }> {
   const res = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
@@ -183,12 +190,12 @@ async function callGemini(
   let sawAuthError = false
 
   for (const model of initialModels) {
-    const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`
-    const attempt = await postGeminiGenerate(endpoint, userPrompt)
+    const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:generateContent`
+    const attempt = await postGeminiGenerate(endpoint, config.apiKey, userPrompt)
     if (attempt.ok) {
       return { text: attempt.text, modelUsed: model }
     }
-    lastError = `Gemini API error (${attempt.status}): ${attempt.errorText.slice(0, 180)}`
+    lastError = `Gemini API error (${attempt.status}): ${sanitizeUpstreamError(attempt.errorText, config.apiKey)}`
     if (attempt.status === 401 || attempt.status === 403) {
       sawAuthError = true
       break
@@ -203,12 +210,12 @@ async function callGemini(
     const discovered = await discoverGeminiModels(config.apiKey)
     for (const model of discovered) {
       if (initialModels.includes(model)) continue
-      const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`
-      const attempt = await postGeminiGenerate(endpoint, userPrompt)
+      const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:generateContent`
+      const attempt = await postGeminiGenerate(endpoint, config.apiKey, userPrompt)
       if (attempt.ok) {
         return { text: attempt.text, modelUsed: model }
       }
-      lastError = `Gemini API error (${attempt.status}): ${attempt.errorText.slice(0, 180)}`
+      lastError = `Gemini API error (${attempt.status}): ${sanitizeUpstreamError(attempt.errorText, config.apiKey)}`
       if (attempt.status !== 404) {
         throw new Error(lastError)
       }
@@ -218,12 +225,12 @@ async function callGemini(
   // Fallback to Vertex AI Express endpoint if using an AQ. Vertex Express API key
   if (config.apiKey.startsWith('AQ.')) {
     for (const model of initialModels) {
-      const endpoint = `${VERTEX_EXPRESS_BASE_URL}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`
-      const attempt = await postGeminiGenerate(endpoint, userPrompt)
+      const endpoint = `${VERTEX_EXPRESS_BASE_URL}/models/${encodeURIComponent(model)}:generateContent`
+      const attempt = await postGeminiGenerate(endpoint, config.apiKey, userPrompt)
       if (attempt.ok) {
         return { text: attempt.text, modelUsed: model }
       }
-      lastError = `Gemini API error (${attempt.status}): ${attempt.errorText.slice(0, 180)}`
+      lastError = `Gemini API error (${attempt.status}): ${sanitizeUpstreamError(attempt.errorText, config.apiKey)}`
       if (attempt.status !== 404 && attempt.status !== 401 && attempt.status !== 403) {
         throw new Error(lastError)
       }
@@ -236,6 +243,9 @@ async function callGemini(
 function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
   res.statusCode = statusCode
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.setHeader('Cache-Control', 'no-store, max-age=0')
+  res.setHeader('Pragma', 'no-cache')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
   res.end(JSON.stringify(body))
 }
 
@@ -297,6 +307,15 @@ export async function generateArchitecturePayload(
     }
   }
 
+  if (description.length > 4000) {
+    return {
+      status: 400,
+      body: {
+        error: 'System description is too long (maximum 4000 characters).',
+      },
+    }
+  }
+
   try {
     const userPrompt = buildPrompt(description, detailLevel)
     const { text: rawText, modelUsed } = await callGemini(config, userPrompt)
@@ -319,10 +338,11 @@ export async function generateArchitecturePayload(
       },
     }
   } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : 'Failed to generate architecture with Gemini.'
     return {
       status: 502,
       body: {
-        error: err instanceof Error ? err.message : 'Failed to generate architecture with Gemini.',
+        error: sanitizeUpstreamError(rawMsg, config.apiKey),
       },
     }
   }

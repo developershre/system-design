@@ -10,7 +10,13 @@ import { DesignHeader } from '@/components/DesignHeader'
 import { ExportSettingsSheet } from '@/components/ExportSettingsSheet'
 import { InspectorPanel } from '@/components/InspectorPanel'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { createNodeId, exportToMermaid, generateDesign } from '@/lib/generator'
+import {
+  createNodeId,
+  exportToMermaid,
+  generateDesign,
+  sanitizeWorkspaceJson,
+  type SanitizedWorkspace,
+} from '@/lib/generator'
 import { autoLayoutNodes } from '@/lib/layout'
 import type { SceneStyleId } from '@/lib/models3d'
 import { MODULE_MAP } from '@/lib/modules'
@@ -32,37 +38,12 @@ const VIEW_MODE_STORAGE = 'design-studio-view-mode-v2'
 const SCENE_STYLE_STORAGE = 'design-studio-scene-style'
 const GROUP_COLOR_CYCLE: GroupColorId[] = ['indigo', 'emerald', 'sky', 'amber', 'rose', 'slate']
 
-interface SavedWorkspace {
-  prompt: string
-  detailLevel: DesignDetailLevel
-  nodes: DesignNode[]
-  edges: DesignEdge[]
-  groups?: DesignGroup[]
-  summary: string
-  flow: string[]
-}
-
-function loadInitialWorkspace(): SavedWorkspace {
+function loadInitialWorkspace(): SanitizedWorkspace {
   try {
     const raw = localStorage.getItem(DESIGN_STORAGE)
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<SavedWorkspace>
-      if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
-        return {
-          prompt: typeof parsed.prompt === 'string' ? parsed.prompt : '',
-          detailLevel:
-            parsed.detailLevel === 'low' ||
-            parsed.detailLevel === 'mid' ||
-            parsed.detailLevel === 'high'
-              ? parsed.detailLevel
-              : 'mid',
-          nodes: parsed.nodes,
-          edges: parsed.edges,
-          groups: Array.isArray(parsed.groups) ? parsed.groups : [],
-          summary: typeof parsed.summary === 'string' ? parsed.summary : '',
-          flow: Array.isArray(parsed.flow) ? parsed.flow : [],
-        }
-      }
+      const sanitized = sanitizeWorkspaceJson(raw)
+      if (sanitized) return sanitized
     }
   } catch {
     // Fallback to clean empty board
@@ -175,7 +156,7 @@ export function App() {
 
   useEffect(() => {
     try {
-      const payload: SavedWorkspace = {
+      const payload: SanitizedWorkspace = {
         prompt,
         detailLevel,
         nodes,
@@ -566,22 +547,16 @@ export function App() {
 
   const handleImportJson = (jsonText: string): string | null => {
     try {
-      const parsed = JSON.parse(jsonText) as Partial<SavedWorkspace>
-      if (!Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
-        return 'JSON must contain "nodes" and "edges" arrays.'
+      const sanitized = sanitizeWorkspaceJson(jsonText)
+      if (!sanitized) {
+        return 'JSON must contain valid "nodes" and "edges" arrays (max 512 KB).'
       }
-      setNodes(parsed.nodes)
-      setEdges(parsed.edges)
-      setGroups(Array.isArray(parsed.groups) ? parsed.groups : [])
-      if (typeof parsed.summary === 'string') setSummary(parsed.summary)
-      if (Array.isArray(parsed.flow)) setFlow(parsed.flow)
-      if (
-        parsed.detailLevel === 'low' ||
-        parsed.detailLevel === 'mid' ||
-        parsed.detailLevel === 'high'
-      ) {
-        setDetailLevel(parsed.detailLevel)
-      }
+      setNodes(sanitized.nodes)
+      setEdges(sanitized.edges)
+      setGroups(sanitized.groups)
+      if (sanitized.summary) setSummary(sanitized.summary)
+      if (sanitized.flow.length > 0) setFlow(sanitized.flow)
+      setDetailLevel(sanitized.detailLevel)
       setMultiSelectedIds([])
       setSelection(null)
       setCenterRequest({ nodeId: null, nonce: Date.now() })
