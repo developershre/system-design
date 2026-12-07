@@ -8,6 +8,7 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react'
+import { BrandLogo } from '@/components/BrandLogo'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
@@ -46,12 +47,12 @@ export function DesignHeader({
     <header className="z-30 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-card/95 px-3 backdrop-blur-sm">
       {/* Left: Brand + AI Prompt Sheet trigger */}
       <div className="flex items-center gap-2">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-xs">
-          DS
+        <div className="flex size-8.5 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background p-0.5 shadow-xs">
+          <BrandLogo className="size-7" />
         </div>
         <div className="hidden items-center gap-1.5 sm:flex">
           <h1 className="text-sm font-semibold tracking-tight text-foreground">
-            Design Studio
+            Design System
           </h1>
           <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
             3D
