@@ -267,6 +267,67 @@ function readJsonBody(req: IncomingMessage): Promise<unknown> {
   })
 }
 
+export async function generateArchitecturePayload(
+  body: { description?: unknown; detailLevel?: unknown },
+  env: Record<string, string | undefined>,
+): Promise<{ status: number; body: unknown }> {
+  const config = resolveGeminiConfig(env)
+  if (!config) {
+    return {
+      status: 503,
+      body: {
+        error:
+          'Gemini API key is missing. Add GEMINI_API_KEY=your_key in .env and restart the server.',
+      },
+    }
+  }
+
+  const description = typeof body.description === 'string' ? body.description.trim() : ''
+  const detailLevel: DesignDetailLevel =
+    body.detailLevel === 'low' || body.detailLevel === 'mid' || body.detailLevel === 'high'
+      ? body.detailLevel
+      : 'mid'
+
+  if (description.length < 12) {
+    return {
+      status: 400,
+      body: {
+        error: 'Please enter a longer system description (at least 12 characters).',
+      },
+    }
+  }
+
+  try {
+    const userPrompt = buildPrompt(description, detailLevel)
+    const { text: rawText, modelUsed } = await callGemini(config, userPrompt)
+    const jsonText = extractJsonObject(rawText)
+    if (!jsonText) {
+      return {
+        status: 502,
+        body: {
+          error: 'Gemini did not return valid architecture JSON. Please try again.',
+        },
+      }
+    }
+    const parsed = JSON.parse(jsonText) as GenerationResponse
+    return {
+      status: 200,
+      body: {
+        ...parsed,
+        provider: 'gemini',
+        model: modelUsed,
+      },
+    }
+  } catch (err) {
+    return {
+      status: 502,
+      body: {
+        error: err instanceof Error ? err.message : 'Failed to generate architecture with Gemini.',
+      },
+    }
+  }
+}
+
 export async function handleGenerateRequest(
   req: IncomingMessage,
   res: ServerResponse,
@@ -283,15 +344,6 @@ export async function handleGenerateRequest(
     return
   }
 
-  const config = resolveGeminiConfig(env)
-  if (!config) {
-    sendJson(res, 503, {
-      error:
-        'Gemini API key is missing. Add GEMINI_API_KEY=your_key in .env and restart the server.',
-    })
-    return
-  }
-
   let body: { description?: unknown; detailLevel?: unknown }
   try {
     body = (await readJsonBody(req)) as { description?: unknown; detailLevel?: unknown }
@@ -302,38 +354,6 @@ export async function handleGenerateRequest(
     return
   }
 
-  const description = typeof body.description === 'string' ? body.description.trim() : ''
-  const detailLevel: DesignDetailLevel =
-    body.detailLevel === 'low' || body.detailLevel === 'mid' || body.detailLevel === 'high'
-      ? body.detailLevel
-      : 'mid'
-
-  if (description.length < 12) {
-    sendJson(res, 400, {
-      error: 'Please enter a longer system description (at least 12 characters).',
-    })
-    return
-  }
-
-  try {
-    const userPrompt = buildPrompt(description, detailLevel)
-    const { text: rawText, modelUsed } = await callGemini(config, userPrompt)
-    const jsonText = extractJsonObject(rawText)
-    if (!jsonText) {
-      sendJson(res, 502, {
-        error: 'Gemini did not return valid architecture JSON. Please try again.',
-      })
-      return
-    }
-    const parsed = JSON.parse(jsonText) as GenerationResponse
-    sendJson(res, 200, {
-      ...parsed,
-      provider: 'gemini',
-      model: modelUsed,
-    })
-  } catch (err) {
-    sendJson(res, 502, {
-      error: err instanceof Error ? err.message : 'Failed to generate architecture with Gemini.',
-    })
-  }
+  const result = await generateArchitecturePayload(body, env)
+  sendJson(res, result.status, result.body)
 }
