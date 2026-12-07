@@ -1,5 +1,5 @@
 import { autoLayoutNodes } from '@/lib/layout'
-import { normalizeModuleType } from '@/lib/modules'
+import { DETAIL_LEVEL_META, normalizeModuleType } from '@/lib/modules'
 import type {
   DesignDetailLevel,
   DesignEdge,
@@ -74,6 +74,160 @@ interface ServerGeneratePayload extends GenerationResponse {
   provider?: string
   model?: string
   error?: string
+}
+
+function synthesizeLocalArchitecture(
+  description: string,
+  detailLevel: DesignDetailLevel,
+): ServerGeneratePayload {
+  const q = description.toLowerCase()
+  const isAws = /\b(aws|ec2|lambda|s3|rds|dynamodb|sqs|sns|cloudfront|vpc)\b/.test(q)
+  const isK8s = /\b(kubernetes|k8s|docker|eks|container|pod)\b/.test(q)
+  const isAutomation = /\b(n8n|zapier|make|workflow|automation|webhook|cron|rpa|etl|airflow|temporal)\b/.test(q)
+  const isAi = /\b(ai|llm|rag|agent|vector|embedding|copilot|chatbot|gemini|gpt|claude)\b/.test(q)
+  const isCommerce = /\b(shop|store|ecommerce|e-commerce|checkout|cart|payment|stripe|upi|marketplace|order)\b/.test(q)
+  const isRealtime = /\b(chat|websocket|realtime|real-time|live|collab|multiplayer|feed)\b/.test(q)
+  const isAnalytics = /\b(analytics|warehouse|metrics|telemetry|iot|timeseries|bi)\b/.test(q)
+
+  const components: Array<{ id: string; name: string; type: ModuleType; desc: string }> = []
+  const links: Array<{ from: string; to: string; label: string }> = []
+  const addNode = (id: string, name: string, type: ModuleType, desc: string) => {
+    if (!components.some((c) => c.id === id)) components.push({ id, name, type, desc })
+  }
+  const addLink = (from: string, to: string, label: string) => {
+    if (
+      from !== to &&
+      components.some((c) => c.id === from) &&
+      components.some((c) => c.id === to) &&
+      !links.some((l) => l.from === from && l.to === to)
+    ) {
+      links.push({ from, to, label })
+    }
+  }
+
+  // Layer 0: Entry / Trigger
+  addNode('client', 'User App', 'client', 'Web and mobile user interface')
+
+  let entryTargetId = 'api_gw'
+  if (detailLevel === 'high') {
+    addNode('cdn', isAws ? 'CloudFront Edge' : 'Edge CDN', isAws ? 'aws_cloudfront' : 'cdn', 'Caches static assets globally')
+    addLink('client', 'cdn', 'HTTPS')
+  }
+
+  if (detailLevel !== 'low') {
+    addNode('api_gw', 'API Gateway', 'api_gateway', 'Routes calls & enforces rate limits')
+    addLink(detailLevel === 'high' ? 'cdn' : 'client', 'api_gw', 'HTTPS')
+    addNode('auth', 'Login & Auth', 'auth', 'Verifies logins & JWT tokens')
+    addLink('api_gw', 'auth', 'Verify JWT')
+  } else {
+    entryTargetId = 'server_main'
+  }
+
+  // Layer 2: Primary Compute / Automation
+  if (isAutomation) {
+    addNode('webhook', 'Event Webhook', 'webhook', 'Receives external HTTP callbacks')
+    addNode('n8n_flow', 'Workflow Engine', 'n8n', 'Runs multi-step automation flows')
+    addLink('client', 'webhook', 'Trigger')
+    if (detailLevel !== 'low') addLink('api_gw', 'n8n_flow', 'REST')
+    addLink('webhook', 'n8n_flow', 'Payload')
+    if (isAi) {
+      addNode('ai_brain', 'AI Assistant', 'ai_agent', 'Reasons over context & calls tools')
+      addLink('n8n_flow', 'ai_brain', 'Prompt')
+    }
+  } else if (isAws && isK8s) {
+    addNode('lb', 'Load Balancer', 'load_balancer', 'Distributes traffic across pods')
+    if (detailLevel !== 'low') addLink('api_gw', 'lb', 'Forward')
+    else addLink('client', 'lb', 'HTTPS')
+    addNode('k8s', 'Kubernetes Cluster', 'kubernetes', 'Scales Docker app containers')
+    addLink('lb', 'k8s', 'HTTP')
+    addNode('lambda_fn', 'Serverless Worker', 'aws_lambda', 'Handles event-driven tasks')
+    addLink('k8s', 'lambda_fn', 'Event')
+  } else if (isAws) {
+    addNode('server_main', 'App Compute', 'aws_ec2', 'Auto-scaled cloud backend servers')
+    addLink(entryTargetId === 'server_main' ? 'client' : entryTargetId, 'server_main', 'HTTPS')
+  } else {
+    addNode(
+      'server_main',
+      isCommerce ? 'Orders & Store Server' : isRealtime ? 'Core App Server' : 'Main Server',
+      'service',
+      'Runs core application business logic',
+    )
+    if (entryTargetId !== 'server_main') addLink(entryTargetId, 'server_main', 'REST')
+    else addLink('client', 'server_main', 'HTTPS')
+  }
+
+  const computeId = isAutomation ? 'n8n_flow' : isAws && isK8s ? 'k8s' : 'server_main'
+
+  if (isRealtime && !isAutomation && detailLevel !== 'low') {
+    addNode('ws_hub', 'Live Chat Socket', 'websocket', 'Keeps persistent live connections')
+    addLink('api_gw', 'ws_hub', 'WSS')
+    addLink('ws_hub', computeId, 'Events')
+  }
+
+  if (isAi && !isAutomation) {
+    addNode('ai_brain', 'AI Assistant', 'ai_agent', 'Runs LLM reasoning & RAG citations')
+    addLink(computeId, 'ai_brain', 'Prompt')
+  }
+
+  if (isCommerce) {
+    addNode('payments', 'Payment Processor', 'payment_gateway', 'Processes cards, UPI & payouts')
+    addLink(computeId, 'payments', 'Charge API')
+  }
+
+  // Layer 3: Cache, Queue & Search
+  if (detailLevel !== 'low') {
+    addNode('cache', 'Fast Memory Cache', 'cache', 'Caches hot reads in RAM')
+    addLink(computeId, 'cache', 'Cache Read')
+
+    addNode('queue', isAws ? 'AWS Message Queue' : 'Task Queue', isAws ? 'aws_sqs_sns' : 'queue', 'Buffers async background jobs')
+    addLink(computeId, 'queue', 'Enqueue')
+    addNode('alerts', 'Email & Push Alerts', 'notifications', 'Sends OTPs, receipts & alerts')
+    addLink('queue', 'alerts', 'Dispatch')
+  }
+
+  if (detailLevel === 'high') {
+    addNode('search', 'Search Engine', 'search', 'Fast full-text & filtered search')
+    addLink(computeId, 'search', 'Query')
+  }
+
+  // Layer 4: Databases & Storage
+  const dbType: ModuleType = isAws ? 'aws_rds' : isCommerce ? 'postgres_sql' : 'database'
+  addNode('primary_db', isAws ? 'AWS SQL Database' : isCommerce ? 'Orders SQL DB' : 'Main Database', dbType, 'Stores persistent application records')
+  addLink(computeId, 'primary_db', 'SQL Read/Write')
+
+  if (isAi) {
+    addNode('vector_mem', 'AI Memory DB', 'vector_db', 'Stores embeddings for semantic RAG')
+    addLink('ai_brain', 'vector_mem', 'k-NN Search')
+  }
+
+  if (isAnalytics && detailLevel !== 'low') {
+    addNode('warehouse', 'Analytics Warehouse', 'data_warehouse', 'Crunches historical BI metrics')
+    addLink('primary_db', 'warehouse', 'Nightly Sync')
+  }
+
+  if (detailLevel === 'high' || isAi || isCommerce) {
+    addNode('files', isAws ? 'AWS File Bucket (S3)' : 'File & Media Storage', isAws ? 'aws_s3' : 'object_storage', 'Stores uploads, media & backups')
+    addLink(computeId, 'files', 'Upload / Fetch')
+  }
+
+  if (detailLevel === 'high') {
+    addNode('monitor', 'Health & Logs Monitor', 'monitoring', 'Tracks latency, errors & alerts')
+    addLink(computeId, 'monitor', 'Telemetry')
+  }
+
+  const levelLabel = DETAIL_LEVEL_META[detailLevel].label
+  return {
+    summary: `Synthesized a ${levelLabel} architecture tailored to your prompt (${components.length} components) while no backend /api/generate server was attached. Add GEMINI_API_KEY in .env with npm run dev for live Gemini generation.`,
+    flow: [
+      'User App sends requests cleanly through edge caching and API Gateway security.',
+      'Backend compute processes requests using Fast Memory Cache before querying the database.',
+      'Heavy tasks and alerts offload asynchronously through the Queue without blocking users.',
+      'Persistent records and media assets remain safely stored across databases and file buckets.',
+    ],
+    components,
+    links,
+    provider: 'local-fallback',
+  }
 }
 
 export function hydrateGenerationResponse(
@@ -163,6 +317,71 @@ export async function generateDesign(
       detailLevel,
     }),
   })
+
+  if (res.status === 404) {
+    const clientGeminiKey = (
+      (import.meta.env as Record<string, string | undefined>).VITE_GEMINI_API_KEY ?? ''
+    ).trim()
+    if (clientGeminiKey) {
+      const models = [
+        'gemini-3-flash-preview',
+        'gemini-3.8-flash',
+        'gemini-3.7-flash',
+        'gemini-3-pro-preview',
+        'gemini-2.5-flash',
+      ]
+      for (const model of models) {
+        const gRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(clientGeminiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    {
+                      text: `Design a ${detailLevel}-level system architecture as strict JSON { "summary": string, "flow": string[], "components": [{ "id": string, "name": string, "type": "client"|"api_gateway"|"load_balancer"|"auth"|"service"|"cache"|"queue"|"database"|"postgres_sql"|"mongodb_nosql"|"vector_db"|"object_storage"|"search"|"notifications"|"monitoring"|"aws_lambda"|"aws_ec2"|"aws_s3"|"aws_rds"|"aws_dynamodb"|"aws_sqs_sns"|"aws_cloudfront"|"docker"|"kubernetes"|"n8n"|"webhook"|"cron"|"ai_agent", "desc": string }], "links": [{ "from": string, "to": string, "label": string }] } for: ${normalizedDescription.trim()}`,
+                    },
+                  ],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.35,
+                maxOutputTokens: 3200,
+                responseMimeType: 'application/json',
+              },
+            }),
+          },
+        )
+        if (gRes.ok) {
+          const gJson = (await gRes.json()) as {
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+          }
+          const raw =
+            gJson.candidates?.[0]?.content?.parts
+              ?.map((p) => p.text ?? '')
+              .join('')
+              .trim() ?? ''
+          const cleaned = raw.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim()
+          const s = cleaned.indexOf('{')
+          const e = cleaned.lastIndexOf('}')
+          if (s !== -1 && e > s) {
+            const parsed = JSON.parse(cleaned.slice(s, e + 1)) as ServerGeneratePayload
+            return hydrateGenerationResponse({ ...parsed, provider: 'gemini', model }, detailLevel)
+          }
+        } else if (gRes.status !== 404) {
+          break
+        }
+      }
+    }
+
+    return hydrateGenerationResponse(
+      synthesizeLocalArchitecture(normalizedDescription.trim(), detailLevel),
+      detailLevel,
+    )
+  }
 
   const payload = (await res.json().catch(() => null)) as ServerGeneratePayload | null
 

@@ -2,121 +2,40 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { DETAIL_LEVEL_META, MODULE_DEFINITIONS } from '../src/lib/modules.ts'
 import type { DesignDetailLevel, GenerationResponse } from '../src/types/design.ts'
 
-export type ServerAIProvider =
-  | 'gemini'
-  | 'openai'
-  | 'anthropic'
-  | 'groq'
-  | 'openrouter'
-  | 'ollama'
-  | 'custom'
+const DEFAULT_GEMINI_MODEL = 'gemini-3-flash-preview'
+const GEMINI_FALLBACK_MODELS = [
+  'gemini-3-flash-preview',
+  'gemini-3.8-flash',
+  'gemini-3.7-flash',
+  'gemini-3.6-flash',
+  'gemini-3-pro-preview',
+  'gemini-3.1-pro-preview',
+  'gemini-2.5-flash',
+]
+const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta'
+const VERTEX_EXPRESS_BASE_URL = 'https://aiplatform.googleapis.com/v1/publishers/google'
 
-interface ResolvedAIConfig {
-  provider: ServerAIProvider
+interface ResolvedGeminiConfig {
   apiKey: string
   model: string
-  baseUrl: string
-}
-
-const PROVIDER_DEFAULTS: Record<
-  ServerAIProvider,
-  { model: string; baseUrl: string; requiresKey: boolean }
-> = {
-  gemini: {
-    model: 'gemini-2.5-flash',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    requiresKey: true,
-  },
-  openai: {
-    model: 'gpt-4o-mini',
-    baseUrl: 'https://api.openai.com/v1',
-    requiresKey: true,
-  },
-  anthropic: {
-    model: 'claude-sonnet-4-20250514',
-    baseUrl: 'https://api.anthropic.com/v1',
-    requiresKey: true,
-  },
-  groq: {
-    model: 'llama-3.3-70b-versatile',
-    baseUrl: 'https://api.groq.com/openai/v1',
-    requiresKey: true,
-  },
-  openrouter: {
-    model: 'openai/gpt-4o-mini',
-    baseUrl: 'https://openrouter.ai/api/v1',
-    requiresKey: true,
-  },
-  ollama: {
-    model: 'llama3.1',
-    baseUrl: 'http://localhost:11434/v1',
-    requiresKey: false,
-  },
-  custom: {
-    model: 'gpt-4o-mini',
-    baseUrl: 'http://localhost:1234/v1',
-    requiresKey: false,
-  },
 }
 
 const SYSTEM_PROMPT = `You are a principal distributed systems architect.
 Design accurate, clean, production-realistic software, cloud, and automation architectures tailored specifically to the user's prompt and requested detail level.
 Always reply with strictly valid JSON matching the requested schema—no markdown fences, no commentary before or after.`
 
-function resolveServerAIConfig(env: Record<string, string | undefined>): ResolvedAIConfig | null {
-  const explicit = env.AI_PROVIDER?.trim().toLowerCase() as ServerAIProvider | undefined
+function resolveGeminiConfig(env: Record<string, string | undefined>): ResolvedGeminiConfig | null {
+  const apiKey = (
+    env.GEMINI_API_KEY ||
+    env.GOOGLE_API_KEY ||
+    env.VITE_GEMINI_API_KEY ||
+    ''
+  ).trim()
 
-  const pick = (provider: ServerAIProvider, apiKey = '', baseUrlOverride?: string): ResolvedAIConfig => {
-    const defaults = PROVIDER_DEFAULTS[provider]
-    return {
-      provider,
-      apiKey: apiKey.trim(),
-      model: env.AI_MODEL?.trim() || defaults.model,
-      baseUrl: (env.AI_BASE_URL?.trim() || baseUrlOverride?.trim() || defaults.baseUrl).replace(
-        /\/+$/,
-        '',
-      ),
-    }
-  }
+  if (!apiKey) return null
 
-  if (explicit && explicit in PROVIDER_DEFAULTS) {
-    const keyByProvider: Record<ServerAIProvider, string> = {
-      gemini: env.GEMINI_API_KEY || env.GOOGLE_API_KEY || '',
-      openai: env.OPENAI_API_KEY || '',
-      anthropic: env.ANTHROPIC_API_KEY || '',
-      groq: env.GROQ_API_KEY || '',
-      openrouter: env.OPENROUTER_API_KEY || '',
-      ollama: '',
-      custom: env.AI_API_KEY || '',
-    }
-    const cfg = pick(explicit, keyByProvider[explicit], explicit === 'ollama' ? env.OLLAMA_BASE_URL : undefined)
-    if (PROVIDER_DEFAULTS[explicit].requiresKey && !cfg.apiKey) return null
-    return cfg
-  }
-
-  if (env.GEMINI_API_KEY?.trim() || env.GOOGLE_API_KEY?.trim()) {
-    return pick('gemini', env.GEMINI_API_KEY || env.GOOGLE_API_KEY || '')
-  }
-  if (env.OPENAI_API_KEY?.trim()) {
-    return pick('openai', env.OPENAI_API_KEY)
-  }
-  if (env.ANTHROPIC_API_KEY?.trim()) {
-    return pick('anthropic', env.ANTHROPIC_API_KEY)
-  }
-  if (env.GROQ_API_KEY?.trim()) {
-    return pick('groq', env.GROQ_API_KEY)
-  }
-  if (env.OPENROUTER_API_KEY?.trim()) {
-    return pick('openrouter', env.OPENROUTER_API_KEY)
-  }
-  if (env.OLLAMA_BASE_URL?.trim()) {
-    return pick('ollama', '', env.OLLAMA_BASE_URL)
-  }
-  if (env.AI_BASE_URL?.trim()) {
-    return pick('custom', env.AI_API_KEY || '', env.AI_BASE_URL)
-  }
-
-  return null
+  const model = (env.GEMINI_MODEL || env.AI_MODEL || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL
+  return { apiKey, model }
 }
 
 function buildPrompt(description: string, detailLevel: DesignDetailLevel): string {
@@ -128,8 +47,8 @@ function buildPrompt(description: string, detailLevel: DesignDetailLevel): strin
     detailLevel === 'low'
       ? 'LOW LEVEL (MVP): 5 to 6 essential components only. Direct, minimal request flow without extra scaling layers.'
       : detailLevel === 'mid'
-        ? 'MID LEVEL (Scalable): 8 to 10 components. Route client/webhook traffic cleanly through Gateway/Load Balancer into services/automation, cache, queue, and storage with NO redundant bypass links skipping layers.'
-        : 'HIGH LEVEL (Full Scale): 11 to 14 components. Include edge/CDN, gateway/LB, auth, domain services or cloud/automation compute, caching, async messaging, search/AI, primary + replica or object storage, and observability with clean layered topology and zero messy cross-layer bypasses.'
+        ? 'MID LEVEL (Scalable): 8 to 10 components. Route client/webhook traffic cleanly through Gateway/Load Balancer into servers/automation, cache, queue, and storage with NO redundant bypass links skipping layers.'
+        : 'HIGH LEVEL (Full Scale): 11 to 14 components. Include edge/CDN, gateway/LB, auth, domain servers or cloud/automation compute, caching, async messaging, search/AI, primary + replica or object storage, and observability with clean layered topology and zero messy cross-layer bypasses.'
 
   return `Design a custom system architecture for the product described below. Do NOT return a generic boilerplate—choose component names, descriptions, and link protocols tailored specifically to this system.
 
@@ -175,99 +94,143 @@ function extractJsonObject(text: string): string | null {
   return cleaned.slice(start, end + 1)
 }
 
-async function callUpstreamAI(
-  config: ResolvedAIConfig,
+function scoreGeminiModel(modelId: string): number {
+  const m = modelId.toLowerCase()
+  let score = 0
+  if (m.includes('gemini-4')) score += 400
+  else if (m.includes('gemini-3.8')) score += 380
+  else if (m.includes('gemini-3.7')) score += 370
+  else if (m.includes('gemini-3.6')) score += 360
+  else if (m.includes('gemini-3.1')) score += 310
+  else if (m.includes('gemini-3')) score += 300
+  else if (m.includes('gemini-2.5')) score += 250
+  else if (m.includes('gemini-2')) score += 200
+
+  if (m.includes('flash') && !m.includes('lite')) score += 30
+  else if (m.includes('pro')) score += 20
+  else if (m.includes('lite')) score += 10
+
+  if (!m.includes('preview') && !m.includes('exp')) score += 5
+  return score
+}
+
+async function discoverGeminiModels(apiKey: string): Promise<string[]> {
+  try {
+    const res = await fetch(`${GEMINI_BASE_URL}/models?key=${encodeURIComponent(apiKey)}`)
+    if (!res.ok) return []
+    const payload = (await res.json()) as {
+      models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>
+    }
+    const candidates = (payload.models ?? [])
+      .filter((m) => {
+        const name = (m.name ?? '').toLowerCase()
+        const methods = m.supportedGenerationMethods ?? []
+        return (
+          methods.includes('generateContent') &&
+          name.includes('gemini') &&
+          !/embedding|aqa|tts|image|veo|robotics|lyria/.test(name)
+        )
+      })
+      .map((m) => (m.name ?? '').replace(/^models\//, ''))
+      .filter(Boolean)
+
+    return Array.from(new Set(candidates)).sort((a, b) => scoreGeminiModel(b) - scoreGeminiModel(a))
+  } catch {
+    return []
+  }
+}
+
+async function postGeminiGenerate(
+  endpoint: string,
   userPrompt: string,
-): Promise<string> {
-  if (config.provider === 'gemini') {
-    const endpoint = `${config.baseUrl}/models/${encodeURIComponent(config.model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature: 0.35,
-          maxOutputTokens: 3200,
-          responseMimeType: 'application/json',
-        },
-      }),
-    })
-    if (!res.ok) {
-      const msg = await res.text().catch(() => '')
-      throw new Error(`Upstream AI error (${res.status}): ${msg.slice(0, 160)}`)
-    }
-    const payload = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
-    }
-    return (
-      payload.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text ?? '')
-        .join('')
-        .trim() ?? ''
-    )
-  }
-
-  if (config.provider === 'anthropic') {
-    const res = await fetch(`${config.baseUrl}/messages`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': config.apiKey,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: config.model,
-        max_tokens: 3200,
-        temperature: 0.35,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: userPrompt }],
-      }),
-    })
-    if (!res.ok) {
-      const msg = await res.text().catch(() => '')
-      throw new Error(`Upstream AI error (${res.status}): ${msg.slice(0, 160)}`)
-    }
-    const payload = (await res.json()) as {
-      content?: Array<{ type?: string; text?: string }>
-    }
-    return payload.content?.find((c) => c.type === 'text')?.text?.trim() ?? ''
-  }
-
-  const endpoint = config.baseUrl.endsWith('/chat/completions')
-    ? config.baseUrl
-    : `${config.baseUrl}/chat/completions`
-
-  const headers: Record<string, string> = { 'content-type': 'application/json' }
-  if (config.apiKey) {
-    headers.authorization = `Bearer ${config.apiKey}`
-  }
-
+): Promise<{ ok: boolean; status: number; text: string; errorText: string }> {
   const res = await fetch(endpoint, {
     method: 'POST',
-    headers,
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: config.model,
-      temperature: 0.35,
-      max_tokens: 3200,
-      ...(config.provider === 'openai' || config.provider === 'groq'
-        ? { response_format: { type: 'json_object' } }
-        : {}),
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: userPrompt },
-      ],
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+      generationConfig: {
+        temperature: 0.35,
+        maxOutputTokens: 3200,
+        responseMimeType: 'application/json',
+      },
     }),
   })
+
   if (!res.ok) {
-    const msg = await res.text().catch(() => '')
-    throw new Error(`Upstream AI error (${res.status}): ${msg.slice(0, 160)}`)
+    const errorText = await res.text().catch(() => '')
+    return { ok: false, status: res.status, text: '', errorText }
   }
+
   const payload = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
   }
-  return payload.choices?.[0]?.message?.content?.trim() ?? ''
+  const text =
+    payload.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text ?? '')
+      .join('')
+      .trim() ?? ''
+  return { ok: true, status: res.status, text, errorText: '' }
+}
+
+async function callGemini(
+  config: ResolvedGeminiConfig,
+  userPrompt: string,
+): Promise<{ text: string; modelUsed: string }> {
+  const initialModels = Array.from(new Set([config.model, ...GEMINI_FALLBACK_MODELS]))
+  let lastError = 'Gemini request failed.'
+  let sawAuthError = false
+
+  for (const model of initialModels) {
+    const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`
+    const attempt = await postGeminiGenerate(endpoint, userPrompt)
+    if (attempt.ok) {
+      return { text: attempt.text, modelUsed: model }
+    }
+    lastError = `Gemini API error (${attempt.status}): ${attempt.errorText.slice(0, 180)}`
+    if (attempt.status === 401 || attempt.status === 403) {
+      sawAuthError = true
+      break
+    }
+    if (attempt.status !== 404) {
+      throw new Error(lastError)
+    }
+  }
+
+  // Dynamically discover active Gemini 3 / 4 models enabled on this API key
+  if (!sawAuthError) {
+    const discovered = await discoverGeminiModels(config.apiKey)
+    for (const model of discovered) {
+      if (initialModels.includes(model)) continue
+      const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`
+      const attempt = await postGeminiGenerate(endpoint, userPrompt)
+      if (attempt.ok) {
+        return { text: attempt.text, modelUsed: model }
+      }
+      lastError = `Gemini API error (${attempt.status}): ${attempt.errorText.slice(0, 180)}`
+      if (attempt.status !== 404) {
+        throw new Error(lastError)
+      }
+    }
+  }
+
+  // Fallback to Vertex AI Express endpoint if using an AQ. Vertex Express API key
+  if (config.apiKey.startsWith('AQ.')) {
+    for (const model of initialModels) {
+      const endpoint = `${VERTEX_EXPRESS_BASE_URL}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`
+      const attempt = await postGeminiGenerate(endpoint, userPrompt)
+      if (attempt.ok) {
+        return { text: attempt.text, modelUsed: model }
+      }
+      lastError = `Gemini API error (${attempt.status}): ${attempt.errorText.slice(0, 180)}`
+      if (attempt.status !== 404 && attempt.status !== 401 && attempt.status !== 403) {
+        throw new Error(lastError)
+      }
+    }
+  }
+
+  throw new Error(lastError)
 }
 
 function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
@@ -309,16 +272,22 @@ export async function handleGenerateRequest(
   res: ServerResponse,
   env: Record<string, string | undefined>,
 ): Promise<void> {
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204
+    res.end()
+    return
+  }
+
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed. Use POST.' })
     return
   }
 
-  const config = resolveServerAIConfig(env)
+  const config = resolveGeminiConfig(env)
   if (!config) {
     sendJson(res, 503, {
       error:
-        'AI generator is not configured on the server yet. Add GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or OLLAMA_BASE_URL in .env.',
+        'Gemini API key is missing. Add GEMINI_API_KEY=your_key in .env and restart the server.',
     })
     return
   }
@@ -348,23 +317,23 @@ export async function handleGenerateRequest(
 
   try {
     const userPrompt = buildPrompt(description, detailLevel)
-    const rawText = await callUpstreamAI(config, userPrompt)
+    const { text: rawText, modelUsed } = await callGemini(config, userPrompt)
     const jsonText = extractJsonObject(rawText)
     if (!jsonText) {
       sendJson(res, 502, {
-        error: 'AI model did not return valid architecture JSON. Please try again.',
+        error: 'Gemini did not return valid architecture JSON. Please try again.',
       })
       return
     }
     const parsed = JSON.parse(jsonText) as GenerationResponse
     sendJson(res, 200, {
       ...parsed,
-      provider: config.provider,
-      model: config.model,
+      provider: 'gemini',
+      model: modelUsed,
     })
   } catch (err) {
     sendJson(res, 502, {
-      error: err instanceof Error ? err.message : 'Failed to generate architecture.',
+      error: err instanceof Error ? err.message : 'Failed to generate architecture with Gemini.',
     })
   }
 }
