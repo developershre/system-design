@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { DETAIL_LEVEL_META, MODULE_DEFINITIONS } from '../src/lib/modules.ts'
+import { DETAIL_LEVEL_META, MODULE_DEFINITIONS } from '../src/features/catalog/lib/modules.ts'
 import type { DesignDetailLevel, GenerationResponse } from '../src/types/design.ts'
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3-flash-preview'
