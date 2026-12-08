@@ -19,6 +19,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  SquareDashed,
   Zap,
 } from 'lucide-react'
 import { ModuleInfoCard } from '@/features/catalog/components/ModuleInfoCard'
@@ -34,7 +35,8 @@ import {
   resolveFreeCenterPoint,
   type LabelRect,
 } from '@/features/canvas/lib/labelLayout'
-import { computeGroupBox } from '@/features/canvas/lib/layout'
+import { computeGroupBox, NODE_HEIGHT, NODE_WIDTH } from '@/features/canvas/lib/layout'
+import { summarizeNodeConfig } from '@/features/catalog/lib/componentConfig'
 import { GROUP_COLOR_META, MODULE_MAP } from '@/features/catalog/lib/modules'
 import {
   buildModuleMesh3D,
@@ -47,7 +49,7 @@ import {
 } from '@/features/canvas/lib/models3d'
 import type { PacketKind, SimulationReport } from '@/features/simulation/lib/simulator'
 import { cn } from 'cn'
-import type { DesignEdge, DesignGroup, DesignNode, ModuleType, Selection } from '@/types/design'
+import type { DesignEdge, DesignGroup, DesignNode, GroupBounds, ModuleType, Selection } from '@/types/design'
 
 interface Canvas3DProps {
   nodes: DesignNode[]
@@ -59,6 +61,9 @@ interface Canvas3DProps {
   onToggleMultiSelect: (nodeId: string) => void
   onClearMultiSelect: () => void
   onCreateGroupFromSelection: () => void
+  isAreaDrawMode: boolean
+  onToggleAreaDrawMode: (next?: boolean) => void
+  onCreateGroupFromArea: (bounds: GroupBounds) => void
   onMoveNode: (id: string, x: number, y: number) => void
   onMoveGroup: (groupId: string, dx: number, dy: number) => void
   onDropNewNode: (type: ModuleType, x: number, y: number) => void
@@ -105,6 +110,9 @@ export function Canvas3D({
   onToggleMultiSelect,
   onClearMultiSelect,
   onCreateGroupFromSelection,
+  isAreaDrawMode,
+  onToggleAreaDrawMode,
+  onCreateGroupFromArea,
   onMoveNode,
   onMoveGroup,
   onDropNewNode,
@@ -201,12 +209,15 @@ export function Canvas3D({
     edges,
     connectMode,
     connectSourceId,
+    isAreaDrawMode,
     snapToGrid,
     onSelect,
     onToggleMultiSelect,
     onMoveNode,
     onCreateEdge,
     onUpdateEdge,
+    onToggleAreaDrawMode,
+    onCreateGroupFromArea,
     onOpenContextMenu,
     setConnectSourceId,
     setHoveredNodeId,
@@ -219,28 +230,37 @@ export function Canvas3D({
       edges,
       connectMode,
       connectSourceId,
+      isAreaDrawMode,
       snapToGrid,
       onSelect,
       onToggleMultiSelect,
       onMoveNode,
       onCreateEdge,
       onUpdateEdge,
+      onToggleAreaDrawMode,
+      onCreateGroupFromArea,
       onOpenContextMenu,
       setConnectSourceId,
       setHoveredNodeId,
       setHoveredEdgeId,
+    }
+    if (controlsRef.current) {
+      controlsRef.current.enabled = !isAreaDrawMode
     }
   }, [
     nodes,
     edges,
     connectMode,
     connectSourceId,
+    isAreaDrawMode,
     snapToGrid,
     onSelect,
     onToggleMultiSelect,
     onMoveNode,
     onCreateEdge,
     onUpdateEdge,
+    onToggleAreaDrawMode,
+    onCreateGroupFromArea,
     onOpenContextMenu,
   ])
 
@@ -446,8 +466,34 @@ export function Canvas3D({
     let dragOffsetZ = 0
     let draggingEdgeId: string | null = null
     let draggingPortFromId: string | null = null
+    let areaStartWorld: { x: number; z: number } | null = null
+    let areaCurrentWorld: { x: number; z: number } | null = null
     let pointerDownClient = { x: 0, y: 0 }
     let rightDownClient: { x: number; y: number } | null = null
+
+    const areaPreviewGeo = new THREE.PlaneGeometry(1, 1)
+    const areaPreviewMat = new THREE.MeshBasicMaterial({
+      color: 0x4f46e5,
+      transparent: true,
+      opacity: 0.18,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+    const areaPreviewMesh = new THREE.Mesh(areaPreviewGeo, areaPreviewMat)
+    areaPreviewMesh.rotation.x = -Math.PI / 2
+    areaPreviewMesh.position.y = 0.02
+    areaPreviewMesh.visible = false
+    scene.add(areaPreviewMesh)
+
+    const updateAreaPreview = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+      const minX = Math.min(a.x, b.x)
+      const maxX = Math.max(a.x, b.x)
+      const minZ = Math.min(a.z, b.z)
+      const maxZ = Math.max(a.z, b.z)
+      areaPreviewMesh.scale.set(Math.max(0.2, maxX - minX), Math.max(0.2, maxZ - minZ), 1)
+      areaPreviewMesh.position.set((minX + maxX) / 2, 0.02, (minZ + maxZ) / 2)
+      areaPreviewMesh.visible = true
+    }
 
     const updateNdc = (clientX: number, clientY: number) => {
       const rect = renderer.domElement.getBoundingClientRect()
@@ -492,6 +538,19 @@ export function Canvas3D({
       if (e.button !== 0) return
       pointerDownClient = { x: e.clientX, y: e.clientY }
       updateNdc(e.clientX, e.clientY)
+
+      if (latestRef.current.isAreaDrawMode) {
+        const groundPt = hitGround(e.clientX, e.clientY)
+        if (groundPt) {
+          e.stopPropagation()
+          controls.enabled = false
+          areaStartWorld = { x: groundPt.x, z: groundPt.z }
+          areaCurrentWorld = { x: groundPt.x, z: groundPt.z }
+          updateAreaPreview(areaStartWorld, areaCurrentWorld)
+          renderer.domElement.setPointerCapture(e.pointerId)
+          return
+        }
+      }
 
       const nodeHits = raycaster.intersectObjects(nodeRoot.children, true)
       if (nodeHits.length > 0) {
@@ -567,6 +626,14 @@ export function Canvas3D({
     }
 
     const onPointerMove = (e: PointerEvent) => {
+      if (areaStartWorld) {
+        const groundPt = hitGround(e.clientX, e.clientY)
+        if (groundPt) {
+          areaCurrentWorld = { x: groundPt.x, z: groundPt.z }
+          updateAreaPreview(areaStartWorld, areaCurrentWorld)
+        }
+        return
+      }
       if (draggingNodeId) {
         const groundPt = hitGround(e.clientX, e.clientY)
         const group = nodeGroupsRef.current.get(draggingNodeId)
@@ -618,7 +685,20 @@ export function Canvas3D({
       } else {
         if (previewLine.visible) previewLine.visible = false
         updateNdc(e.clientX, e.clientY)
-        const nodeHits = raycaster.intersectObjects(nodeRoot.children, true)
+        if (latestRef.current.isAreaDrawMode) {
+        const groundPt = hitGround(e.clientX, e.clientY)
+        if (groundPt) {
+          e.stopPropagation()
+          controls.enabled = false
+          areaStartWorld = { x: groundPt.x, z: groundPt.z }
+          areaCurrentWorld = { x: groundPt.x, z: groundPt.z }
+          updateAreaPreview(areaStartWorld, areaCurrentWorld)
+          renderer.domElement.setPointerCapture(e.pointerId)
+          return
+        }
+      }
+
+      const nodeHits = raycaster.intersectObjects(nodeRoot.children, true)
         const hitNodeId = (nodeHits[0]?.object.userData?.nodeId as string | undefined) ?? null
         latestRef.current.setHoveredNodeId(hitNodeId)
         const edgeHits = raycaster.intersectObjects(edgeRoot.children, true)
@@ -630,6 +710,38 @@ export function Canvas3D({
     const onPointerUp = (e: PointerEvent) => {
       if (renderer.domElement.hasPointerCapture(e.pointerId)) {
         renderer.domElement.releasePointerCapture(e.pointerId)
+      }
+
+      if (areaStartWorld && areaCurrentWorld) {
+        areaPreviewMesh.visible = false
+        const minWx = Math.min(areaStartWorld.x, areaCurrentWorld.x)
+        const maxWx = Math.max(areaStartWorld.x, areaCurrentWorld.x)
+        const minWz = Math.min(areaStartWorld.z, areaCurrentWorld.z)
+        const maxWz = Math.max(areaStartWorld.z, areaCurrentWorld.z)
+        const spanW = maxWx - minWx
+        const spanZ = maxWz - minWz
+        const p1 = to2DCoords(minWx, minWz)
+        const p2 = to2DCoords(maxWx, maxWz)
+        areaStartWorld = null
+        areaCurrentWorld = null
+        if (spanW >= 0.8 && spanZ >= 0.8) {
+          latestRef.current.onCreateGroupFromArea({
+            x: Math.round(p1.x + NODE_WIDTH / 2),
+            y: Math.round(p1.y + NODE_HEIGHT / 2),
+            width: Math.max(160, Math.round(p2.x - p1.x)),
+            height: Math.max(100, Math.round(p2.y - p1.y)),
+          })
+        } else {
+          latestRef.current.onCreateGroupFromArea({
+            x: Math.round(p1.x - 140),
+            y: Math.round(p1.y - 90),
+            width: 280,
+            height: 180,
+          })
+        }
+        latestRef.current.onToggleAreaDrawMode(false)
+        controls.enabled = true
+        return
       }
 
       if (draggingNodeId) {
@@ -692,6 +804,7 @@ export function Canvas3D({
 
     const onDblClick = (e: MouseEvent) => {
       updateNdc(e.clientX, e.clientY)
+
       const nodeHits = raycaster.intersectObjects(nodeRoot.children, true)
       const nodeId = nodeHits[0]?.object.userData?.nodeId as string | undefined
       if (nodeId) {
@@ -1187,6 +1300,14 @@ export function Canvas3D({
           return { minX: w.x, minY: w.z, maxX: w.x, maxY: w.z }
         },
         { left: 2.1, top: 2.1, right: 2.1, bottom: 2.1 },
+        (b) => {
+          const tl = toWorldCoords(b.x - NODE_WIDTH / 2, b.y - NODE_HEIGHT / 2)
+          const br = toWorldCoords(
+            b.x - NODE_WIDTH / 2 + b.width,
+            b.y - NODE_HEIGHT / 2 + b.height,
+          )
+          return { minX: tl.x, minY: tl.z, maxX: br.x, maxY: br.z }
+        },
       )
       if (!box) continue
 
@@ -1788,6 +1909,17 @@ export function Canvas3D({
             <Button
               type="button"
               size="xs"
+              variant={isAreaDrawMode ? 'default' : 'ghost'}
+              onClick={() => onToggleAreaDrawMode()}
+              className="h-7 gap-1 rounded-lg px-2 text-[11px]"
+              title="Draw a group area on the 3D ground plane (G)"
+            >
+              <SquareDashed className="size-3.5" />
+              <span className="hidden sm:inline">Area</span>
+            </Button>
+            <Button
+              type="button"
+              size="xs"
               variant="ghost"
               onClick={onAutoLayout}
               disabled={nodes.length === 0}
@@ -1954,7 +2086,7 @@ export function Canvas3D({
             const theme = GROUP_COLOR_META[group.color]
             const isSelected = selection?.kind === 'group' && selection.id === group.id
             const memberCount = group.nodeIds.filter((id) => nodeById.has(id)).length
-            if (memberCount === 0) return null
+            if (memberCount === 0 && !group.bounds) return null
             return (
               <div
                 key={group.id}
@@ -2096,7 +2228,7 @@ export function Canvas3D({
                     </span>
                     <span className="max-w-32 truncate">{node.name}</span>
                     <span className="rounded bg-foreground/8 px-1 py-0 text-[8.5px] opacity-75">
-                      {meta.label}
+                      {node.config ? summarizeNodeConfig(node) : meta.label}
                     </span>
                   </div>
                   <button

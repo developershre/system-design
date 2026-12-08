@@ -86,6 +86,7 @@ export function IsometricNodeGraphic({
         )
 
       case 'cdn':
+      case 'cdn_edge_worker':
         // Circular disc base + 3D cyan globe + tilted orbital satellite ring
         return (
           <g>
@@ -116,6 +117,8 @@ export function IsometricNodeGraphic({
         )
 
       case 'load_balancer':
+      case 'aws_alb':
+      case 'nginx_ingress':
         // Octagonal teal platform + central splitter diamond prism + twin output channels
         return (
           <g>
@@ -146,6 +149,9 @@ export function IsometricNodeGraphic({
         )
 
       case 'api_gateway':
+      case 'aws_api_gateway':
+      case 'grpc_gateway':
+      case 'llm_gateway':
         // 3D Architectural Portal Archway with glowing energy gate
         return (
           <g>
@@ -184,6 +190,7 @@ export function IsometricNodeGraphic({
         )
 
       case 'auth':
+      case 'aws_cognito':
         // Hexagonal amber pedestal + 3D Vault Shield with brass padlock
         return (
           <g>
@@ -298,6 +305,7 @@ export function IsometricNodeGraphic({
         )
 
       case 'cache':
+      case 'aws_elasticache':
         // 3 Rising 3D Memory Fins + Golden Lightning Bolt Crest
         return (
           <g>
@@ -537,6 +545,9 @@ export function IsometricNodeGraphic({
         )
 
       case 'monitoring':
+      case 'aws_cloudwatch':
+      case 'prometheus_grafana':
+      case 'opentelemetry_collector':
         // 3D Telemetry Console Platform with Rising 3D Bar-Chart Columns
         return (
           <g>
@@ -729,6 +740,9 @@ export function IsometricNodeGraphic({
         )
 
       case 'aws_sqs_sns':
+      case 'aws_eventbridge':
+      case 'rabbitmq_broker':
+      case 'dlq':
         // Fuchsia/Magenta Dual-Channel Pub/Sub Queue
         return (
           <g>
@@ -792,6 +806,7 @@ export function IsometricNodeGraphic({
         )
 
       case 'docker':
+      case 'aws_ecs':
         // Sky-Blue Cargo Deck with 4 Stacked Colorful Containers
         return (
           <g>
@@ -818,6 +833,7 @@ export function IsometricNodeGraphic({
         )
 
       case 'kubernetes':
+      case 'aws_eks':
         // Royal-Blue Heptagonal K8s Cluster Ring + 3 Orchestrated Pods
         return (
           <g>
@@ -943,6 +959,7 @@ export function IsometricNodeGraphic({
         )
 
       case 'dns':
+      case 'aws_route53':
         return (
           <g>
             <ellipse cx="94" cy="98" rx="46" ry="18" fill="rgba(15,23,42,0.12)" />
@@ -955,6 +972,9 @@ export function IsometricNodeGraphic({
         )
 
       case 'firewall':
+      case 'aws_waf':
+      case 'circuit_breaker':
+      case 'rate_limiter':
         return (
           <g>
             <polygon points="36,68 120,26 152,42 68,84" transform="translate(0, 14)" fill="rgba(15,23,42,0.13)" />
@@ -990,6 +1010,7 @@ export function IsometricNodeGraphic({
         )
 
       case 'worker':
+      case 'blob_cdn_origin':
         return (
           <g>
             <polygon points="48,62 94,38 140,62 94,86" transform="translate(0, 12)" fill="rgba(15,23,42,0.12)" />
@@ -1002,6 +1023,9 @@ export function IsometricNodeGraphic({
         )
 
       case 'event_stream':
+      case 'kafka_broker':
+      case 'aws_kinesis':
+      case 'cdc_connector':
         return (
           <g>
             <polygon points="30,66 122,20 158,38 66,84" transform="translate(0, 14)" fill="rgba(15,23,42,0.12)" />
@@ -1049,6 +1073,7 @@ export function IsometricNodeGraphic({
         )
 
       case 'data_warehouse':
+      case 'aws_redshift':
         return (
           <g>
             <ellipse cx="94" cy="99" rx="48" ry="18" fill="rgba(15,23,42,0.14)" />
@@ -1068,6 +1093,8 @@ export function IsometricNodeGraphic({
         )
 
       case 'secrets_vault':
+      case 'aws_secrets_manager':
+      case 'distributed_lock':
         return (
           <g>
             <polygon points="50,62 94,40 138,62 94,84" transform="translate(0, 14)" fill="rgba(15,23,42,0.13)" />
@@ -1201,6 +1228,8 @@ export function IsometricNodeGraphic({
         )
 
       case 'airflow_etl':
+      case 'etl_pipeline':
+      case 'rag_indexer':
         return (
           <g>
             <polygon points="34,64 124,20 154,36 64,80" transform="translate(0, 14)" fill="rgba(15,23,42,0.12)" />
@@ -1214,6 +1243,7 @@ export function IsometricNodeGraphic({
         )
 
       case 'temporal_workflow':
+      case 'aws_step_functions':
         return (
           <g>
             <ellipse cx="94" cy="98" rx="42" ry="16" fill="rgba(15,23,42,0.13)" />

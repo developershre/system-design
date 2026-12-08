@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Gauge, Layers3, RotateCcw, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -89,6 +90,10 @@ function NumberField({
   disabled?: boolean
   onCommit: (next: number) => void
 }) {
+  const [isFocused, setIsFocused] = useState(false)
+  const [draft, setDraft] = useState(String(value))
+  const displayValue = isFocused ? draft : String(value)
+
   return (
     <div className="space-y-1">
       <Label htmlFor={id} className="text-[11px] font-medium text-foreground">
@@ -101,8 +106,27 @@ function NumberField({
         max={max}
         step={step}
         disabled={disabled}
-        value={value}
-        onChange={(e) => onCommit(clampNumeric(e.target.value, min, max, value))}
+        value={displayValue}
+        onFocus={() => {
+          setIsFocused(true)
+          setDraft(String(value))
+        }}
+        onChange={(e) => {
+          const raw = e.target.value
+          setDraft(raw)
+          if (raw.trim() !== '') {
+            const parsed = Number(raw)
+            if (Number.isFinite(parsed)) {
+              onCommit(Math.max(min, Math.min(max, Math.round(parsed))))
+            }
+          }
+        }}
+        onBlur={() => {
+          setIsFocused(false)
+          const clamped = clampNumeric(draft, min, max, value)
+          setDraft(String(clamped))
+          onCommit(clamped)
+        }}
         className="h-8 font-mono text-xs"
       />
     </div>

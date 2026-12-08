@@ -1,5 +1,5 @@
 import { MODULE_MAP } from '@/features/catalog/lib/modules'
-import type { DesignEdge, DesignGroup, DesignNode } from '@/types/design'
+import type { DesignEdge, DesignGroup, DesignNode, GroupBounds } from '@/types/design'
 
 export const NODE_WIDTH = 204
 export const NODE_HEIGHT = 84
@@ -13,13 +13,15 @@ export interface GroupBox {
 }
 
 /**
- * Computes screen/world bounding enclosure for a group around its active member nodes.
+ * Computes screen/world bounding enclosure for a group around its active member nodes
+ * and optional explicit drawn `bounds`.
  */
 export function computeGroupBox(
   group: DesignGroup,
   nodeById: Map<string, DesignNode>,
   project: (node: DesignNode) => { minX: number; minY: number; maxX: number; maxY: number },
   pad: { left: number; top: number; right: number; bottom: number },
+  projectBounds?: (bounds: GroupBounds) => { minX: number; minY: number; maxX: number; maxY: number },
 ): GroupBox | null {
   let minX = Number.POSITIVE_INFINITY
   let minY = Number.POSITIVE_INFINITY
@@ -38,16 +40,45 @@ export function computeGroupBox(
     memberCount++
   }
 
-  if (memberCount === 0) return null
-  const left = minX - pad.left
-  const top = minY - pad.top
+  let left = memberCount > 0 ? minX - pad.left : Number.POSITIVE_INFINITY
+  let top = memberCount > 0 ? minY - pad.top : Number.POSITIVE_INFINITY
+  let right = memberCount > 0 ? maxX + pad.right : Number.NEGATIVE_INFINITY
+  let bottom = memberCount > 0 ? maxY + pad.bottom : Number.NEGATIVE_INFINITY
+
+  if (group.bounds) {
+    const areaBox = projectBounds
+      ? projectBounds(group.bounds)
+      : {
+          minX: group.bounds.x,
+          minY: group.bounds.y,
+          maxX: group.bounds.x + group.bounds.width,
+          maxY: group.bounds.y + group.bounds.height,
+        }
+    left = Math.min(left, areaBox.minX)
+    top = Math.min(top, areaBox.minY)
+    right = Math.max(right, areaBox.maxX)
+    bottom = Math.max(bottom, areaBox.maxY)
+  }
+
+  if (!Number.isFinite(left) || !Number.isFinite(right)) return null
   return {
     left,
     top,
-    width: maxX + pad.right - left,
-    height: maxY + pad.bottom - top,
+    width: Math.max(0.5, right - left),
+    height: Math.max(0.5, bottom - top),
     memberCount,
   }
+}
+
+export function isNodeCenterInsideBounds(node: DesignNode, bounds: GroupBounds): boolean {
+  const cx = node.x + NODE_WIDTH / 2
+  const cy = node.y + NODE_HEIGHT / 2
+  return (
+    cx >= bounds.x &&
+    cx <= bounds.x + bounds.width &&
+    cy >= bounds.y &&
+    cy <= bounds.y + bounds.height
+  )
 }
 
 const COLUMN_START_X = 60

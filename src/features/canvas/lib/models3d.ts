@@ -85,12 +85,42 @@ const MODULE_COLORS: Record<ModuleType, { main: number; accent: number }> = {
   monitoring: { main: 0x64748b, accent: 0x94a3b8 },
   aws_lambda: { main: 0xf97316, accent: 0xfed7aa },
   aws_ec2: { main: 0xea580c, accent: 0xfdba74 },
+  aws_ecs: { main: 0xf59e0b, accent: 0xfef3c7 },
+  aws_eks: { main: 0x2563eb, accent: 0x93c5fd },
   aws_s3: { main: 0xef4444, accent: 0xfca5a5 },
   aws_rds: { main: 0x2563eb, accent: 0x93c5fd },
   aws_dynamodb: { main: 0x4338ca, accent: 0xa5b4fc },
+  aws_redshift: { main: 0x4f46e5, accent: 0xa5b4fc },
+  aws_elasticache: { main: 0xf43f5e, accent: 0xfda4af },
   aws_sqs_sns: { main: 0xc026d3, accent: 0xf0abfc },
+  aws_kinesis: { main: 0x9333ea, accent: 0xe9d5ff },
+  aws_eventbridge: { main: 0xdb2777, accent: 0xf9a8d4 },
+  aws_step_functions: { main: 0xa21caf, accent: 0xf0abfc },
+  aws_api_gateway: { main: 0x7c3aed, accent: 0xc4b5fd },
+  aws_alb: { main: 0x0d9488, accent: 0x5eead4 },
+  aws_route53: { main: 0x0891b2, accent: 0x67e8f9 },
+  aws_cognito: { main: 0xd97706, accent: 0xfde68a },
+  aws_waf: { main: 0xdc2626, accent: 0xfca5a5 },
+  aws_secrets_manager: { main: 0xb45309, accent: 0xfde68a },
+  aws_cloudwatch: { main: 0xe11d48, accent: 0xfda4af },
   aws_cloudfront: { main: 0x7e22ce, accent: 0xd8b4fe },
   aws_vpc: { main: 0x059669, accent: 0x6ee7b7 },
+  rate_limiter: { main: 0xf59e0b, accent: 0xfef08a },
+  cdc_connector: { main: 0x10b981, accent: 0x6ee7b7 },
+  distributed_lock: { main: 0x57534e, accent: 0xd6d3d1 },
+  dlq: { main: 0xdc2626, accent: 0xfca5a5 },
+  etl_pipeline: { main: 0x06b6d4, accent: 0xa5f3fc },
+  kafka_broker: { main: 0x334155, accent: 0x94a3b8 },
+  rabbitmq_broker: { main: 0xea580c, accent: 0xfdba74 },
+  grpc_gateway: { main: 0x0891b2, accent: 0x67e8f9 },
+  circuit_breaker: { main: 0x059669, accent: 0x6ee7b7 },
+  cdn_edge_worker: { main: 0xd97706, accent: 0xfde68a },
+  blob_cdn_origin: { main: 0x9333ea, accent: 0xd8b4fe },
+  prometheus_grafana: { main: 0xf97316, accent: 0xfed7aa },
+  opentelemetry_collector: { main: 0x0284c7, accent: 0x7dd3fc },
+  nginx_ingress: { main: 0x16a34a, accent: 0x86efac },
+  llm_gateway: { main: 0x7c3aed, accent: 0xc4b5fd },
+  rag_indexer: { main: 0x0d9488, accent: 0x5eead4 },
   docker: { main: 0x0284c7, accent: 0x7dd3fc },
   kubernetes: { main: 0x1d4ed8, accent: 0x93c5fd },
   terraform: { main: 0x7c3aed, accent: 0xc4b5fd },
@@ -315,7 +345,8 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'dns': {
+    case 'dns':
+    case 'aws_route53': {
       // Multi-ring gyroscopic DNS globe on tapered pedestal
       const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 0.42, 40), trimMat)
       ped.position.y = 0.21
@@ -334,7 +365,8 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'cdn': {
+    case 'cdn':
+    case 'cdn_edge_worker': {
       // Smooth subdivided edge globe + 3 intersecting orbital satellites
       const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.34, 0.3, 40), trimMat)
       stand.position.y = 0.15
@@ -352,7 +384,10 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'firewall': {
+    case 'firewall':
+    case 'aws_waf':
+    case 'circuit_breaker':
+    case 'rate_limiter': {
       // Curved chamfered fortress shield barrier with active laser aperture
       const wall = new THREE.Mesh(createBeveledBoxGeo(1.42, 0.88, 0.34, 0.09, 0.03), mainMat)
       wall.position.y = 0.44
@@ -368,7 +403,9 @@ export function buildModuleMesh3D(
     }
 
     case 'reverse_proxy':
-    case 'load_balancer': {
+    case 'nginx_ingress':
+    case 'load_balancer':
+    case 'aws_alb': {
       // Sculpted twin-turbine traffic distributor with curved manifold ring
       const baseHub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 0.34, 48), trimMat)
       baseHub.position.y = 0.17
@@ -385,7 +422,10 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'api_gateway': {
+    case 'api_gateway':
+    case 'grpc_gateway':
+    case 'llm_gateway':
+    case 'aws_api_gateway': {
       // High-poly triumphal portal arch + chamfered columns + energy curtain
       const plinth = new THREE.Mesh(createBeveledBoxGeo(1.5, 0.12, 0.64, 0.08, 0.025), trimMat)
       plinth.position.y = 0.06
@@ -401,7 +441,8 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'auth': {
+    case 'auth':
+    case 'aws_cognito': {
       // Rounded armored padlock + chamfered biometric core
       const vault = new THREE.Mesh(createBeveledBoxGeo(1.04, 0.96, 0.44, 0.12, 0.035), mainMat)
       vault.position.y = 0.5
@@ -453,7 +494,8 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'worker': {
+    case 'worker':
+    case 'blob_cdn_origin': {
       // Twin interlocking machined turbines on rounded cradle
       const cradle = new THREE.Mesh(createBeveledBoxGeo(1.18, 0.56, 0.84, 0.1, 0.03), trimMat)
       cradle.position.y = 0.28
@@ -468,7 +510,8 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'cache': {
+    case 'cache':
+    case 'aws_elasticache': {
       // Radial high-speed anodized cooling fins + faceted energy core
       const basePlate = new THREE.Mesh(createBeveledBoxGeo(1.26, 0.14, 1.0, 0.09, 0.025), trimMat)
       basePlate.position.y = 0.07
@@ -486,6 +529,11 @@ export function buildModuleMesh3D(
     }
 
     case 'queue':
+    case 'dlq':
+    case 'rabbitmq_broker':
+    case 'cdc_connector':
+    case 'aws_kinesis':
+    case 'kafka_broker':
     case 'event_stream': {
       // Curved multi-lane stream conduit with smooth capsules
       const bed = new THREE.Mesh(createBeveledBoxGeo(1.54, 0.18, 0.86, 0.1, 0.03), trimMat)
@@ -594,7 +642,8 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'data_warehouse': {
+    case 'data_warehouse':
+    case 'aws_redshift': {
       // High-poly 4-column OLAP silo + chamfered capstone canopy
       const floor = new THREE.Mesh(createBeveledBoxGeo(1.42, 0.12, 1.08, 0.1, 0.025), trimMat)
       floor.position.y = 0.06
@@ -617,7 +666,8 @@ export function buildModuleMesh3D(
     }
 
     case 'object_storage':
-    case 'docker': {
+    case 'docker':
+    case 'aws_ecs': {
       // Rounded chamfered containers stacked cleanly on beveled pallet
       const pallet = new THREE.Mesh(createBeveledBoxGeo(1.44, 0.14, 0.98, 0.09, 0.025), trimMat)
       pallet.position.y = 0.07
@@ -631,7 +681,9 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'secrets_vault': {
+    case 'secrets_vault':
+    case 'aws_secrets_manager':
+    case 'distributed_lock': {
       // Heavy chamfered bank safe with cylindrical locking wheel
       const safe = new THREE.Mesh(createBeveledBoxGeo(1.08, 1.06, 0.96, 0.12, 0.04), trimMat)
       safe.position.y = 0.53
@@ -646,7 +698,10 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'monitoring': {
+    case 'monitoring':
+    case 'aws_cloudwatch':
+    case 'prometheus_grafana':
+    case 'opentelemetry_collector': {
       // Chamfered metric console + 4 smooth cylindrical/pill equalizer bars
       const baseBar = new THREE.Mesh(createBeveledBoxGeo(1.32, 0.14, 0.82, 0.09, 0.025), trimMat)
       baseBar.position.y = 0.07
@@ -704,7 +759,8 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'aws_sqs_sns': {
+    case 'aws_sqs_sns':
+    case 'aws_eventbridge': {
       const track = new THREE.Mesh(createBeveledBoxGeo(1.52, 0.16, 0.74, 0.09, 0.025), trimMat)
       track.position.y = 0.1
       body.add(track)
@@ -740,7 +796,8 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'kubernetes': {
+    case 'kubernetes':
+    case 'aws_eks': {
       // Smooth beveled heptagon cluster ring + 3 chamfered pod towers
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.1, 22, 56), accentMat)
       ring.rotation.x = Math.PI / 2
@@ -1007,7 +1064,9 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'airflow_etl': {
+    case 'airflow_etl':
+    case 'etl_pipeline':
+    case 'rag_indexer': {
       // Staged 3-column DAG pipeline blocks with curved transfer bridge
       const deck = new THREE.Mesh(createBeveledBoxGeo(1.48, 0.14, 0.92, 0.09, 0.025), trimMat)
       deck.position.y = 0.08
@@ -1021,7 +1080,8 @@ export function buildModuleMesh3D(
       break
     }
 
-    case 'temporal_workflow': {
+    case 'temporal_workflow':
+    case 'aws_step_functions': {
       // Twin-state durable hourglass / infinity loop workflow sculpture
       const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.075, 22, 48), mainMat)
       baseRing.rotation.x = Math.PI / 2

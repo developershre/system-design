@@ -15,6 +15,7 @@ import {
   Route,
   SlidersHorizontal,
   Sparkles,
+  SquareDashed,
   Trash2,
 } from 'lucide-react'
 import { ModuleSvgIcon } from '@/features/catalog/components/ModuleSvgIcon'
@@ -57,6 +58,8 @@ interface CanvasContextMenuProps {
   onDeleteNode: (id: string) => void
   onDeleteMultiSelected: () => void
   onCreateGroupFromSelection: () => void
+  onStartAreaDraw: () => void
+  onCreateAreaAt: (x: number, y: number) => void
   onReverseEdge: (id: string) => void
   onUpdateEdge: (id: string, patch: Partial<DesignEdge>) => void
   onSplitEdge: (id: string, insertType: ModuleType) => void
@@ -142,6 +145,8 @@ export function CanvasContextMenu({
   onDeleteNode,
   onDeleteMultiSelected,
   onCreateGroupFromSelection,
+  onStartAreaDraw,
+  onCreateAreaAt,
   onReverseEdge,
   onUpdateEdge,
   onSplitEdge,
@@ -437,6 +442,17 @@ export function CanvasContextMenu({
 
           <Separator className="my-1" />
 
+          <MenuRow
+            icon={<SquareDashed className="size-3.5" />}
+            label="Draw group area"
+            shortcut="G"
+            onClick={() => run(onStartAreaDraw)}
+          />
+          <MenuRow
+            icon={<Layers className="size-3.5" />}
+            label="Create group zone here"
+            onClick={() => run(() => onCreateAreaAt(target.x - 90, target.y - 70))}
+          />
           <MenuRow
             icon={<Sparkles className="size-3.5" />}
             label="Generate with AI"

@@ -15,6 +15,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  SquareDashed,
   Zap,
 } from 'lucide-react'
 import { ComponentPreview3D } from '@/features/catalog/components/ComponentPreview3D'
@@ -24,13 +25,13 @@ import { PacketLegend } from '@/features/canvas/components/PacketLegend'
 import { TrafficLoadControl } from '@/features/simulation/components/TrafficLoadControl'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
-import { computeGroupBox, NODE_HEIGHT, NODE_WIDTH } from '@/features/canvas/lib/layout'
+import { computeGroupBox, isNodeCenterInsideBounds, NODE_HEIGHT, NODE_WIDTH } from '@/features/canvas/lib/layout'
 import { summarizeNodeConfig } from '@/features/catalog/lib/componentConfig'
 import { GROUP_COLOR_META, MODULE_MAP } from '@/features/catalog/lib/modules'
 import { computeOrthogonal2DRoutes } from '@/features/canvas/lib/routing'
 import type { PacketKind, SimulationReport } from '@/features/simulation/lib/simulator'
 import { cn } from 'cn'
-import type { DesignEdge, DesignGroup, DesignNode, ModuleType, Selection } from '@/types/design'
+import type { DesignEdge, DesignGroup, DesignNode, GroupBounds, ModuleType, Selection } from '@/types/design'
 
 interface ArchitectureCanvasProps {
   nodes: DesignNode[]
@@ -42,6 +43,10 @@ interface ArchitectureCanvasProps {
   onToggleMultiSelect: (nodeId: string) => void
   onClearMultiSelect: () => void
   onCreateGroupFromSelection: () => void
+  isAreaDrawMode: boolean
+  onToggleAreaDrawMode: (next?: boolean) => void
+  onCreateGroupFromArea: (bounds: GroupBounds) => void
+  onUpdateGroup: (id: string, patch: Partial<DesignGroup>) => void
   onMoveNode: (id: string, x: number, y: number) => void
   onMoveGroup: (groupId: string, dx: number, dy: number) => void
   onDropNewNode: (type: ModuleType, x: number, y: number) => void
@@ -85,6 +90,23 @@ interface GroupDragState {
   groupId: string
   lastClientX: number
   lastClientY: number
+}
+
+interface AreaDrawState {
+  startX: number
+  startY: number
+  currentX: number
+  currentY: number
+}
+
+interface GroupResizeState {
+  groupId: string
+  startClientX: number
+  startClientY: number
+  left: number
+  top: number
+  startWidth: number
+  startHeight: number
 }
 
 interface DragState {
@@ -164,6 +186,10 @@ export function ArchitectureCanvas({
   onToggleMultiSelect,
   onClearMultiSelect,
   onCreateGroupFromSelection,
+  isAreaDrawMode,
+  onToggleAreaDrawMode,
+  onCreateGroupFromArea,
+  onUpdateGroup,
   onMoveNode,
   onMoveGroup,
   onDropNewNode,
@@ -193,6 +219,8 @@ export function ArchitectureCanvas({
   const [panState, setPanState] = useState<PanState | null>(null)
   const [dragState, setDragState] = useState<DragState | null>(null)
   const [groupDragState, setGroupDragState] = useState<GroupDragState | null>(null)
+  const [groupResizeState, setGroupResizeState] = useState<GroupResizeState | null>(null)
+  const [areaDrawState, setAreaDrawState] = useState<AreaDrawState | null>(null)
   const [edgeDragState, setEdgeDragState] = useState<EdgeDragState | null>(null)
   const [connectState, setConnectState] = useState<ConnectState | null>(null)
   const [hoverTargetId, setHoverTargetId] = useState<string | null>(null)
@@ -681,6 +709,17 @@ export function ArchitectureCanvas({
             <Button
               type="button"
               size="xs"
+              variant={isAreaDrawMode ? 'default' : 'ghost'}
+              onClick={() => onToggleAreaDrawMode()}
+              className="h-7 gap-1 rounded-lg px-2 text-[11px]"
+              title="Draw a group zone area anywhere on the canvas (G or Shift+Drag)"
+            >
+              <SquareDashed className="size-3.5" />
+              <span className="hidden sm:inline">Area</span>
+            </Button>
+            <Button
+              type="button"
+              size="xs"
               variant="ghost"
               onClick={onAutoLayout}
               disabled={nodes.length === 0}
@@ -732,7 +771,11 @@ export function ArchitectureCanvas({
         ref={viewportRef}
         className={cn(
           'relative flex-1 overflow-hidden select-none touch-none transition-shadow',
-          panState ? 'cursor-grabbing' : 'cursor-grab',
+          isAreaDrawMode || areaDrawState
+            ? 'cursor-crosshair'
+            : panState
+              ? 'cursor-grabbing'
+              : 'cursor-grab',
           isDragOver && 'ring-2 ring-inset ring-primary',
         )}
         onContextMenu={(e) => {
@@ -753,6 +796,16 @@ export function ArchitectureCanvas({
         onPointerDown={(e) => {
           if (e.button !== 0 && e.button !== 1) return
           e.currentTarget.setPointerCapture(e.pointerId)
+          if (e.button === 0 && (isAreaDrawMode || e.shiftKey)) {
+            const pt = toStageCoords(e.clientX, e.clientY)
+            setAreaDrawState({
+              startX: pt.x,
+              startY: pt.y,
+              currentX: pt.x,
+              currentY: pt.y,
+            })
+            return
+          }
           setPanState({
             startPointerX: e.clientX,
             startPointerY: e.clientY,
@@ -762,6 +815,13 @@ export function ArchitectureCanvas({
           })
         }}
         onPointerMove={(e) => {
+          if (areaDrawState) {
+            const pt = toStageCoords(e.clientX, e.clientY)
+            setAreaDrawState((prev) =>
+              prev ? { ...prev, currentX: pt.x, currentY: pt.y } : null,
+            )
+            return
+          }
           if (!panState) return
           const dx = e.clientX - panState.startPointerX
           const dy = e.clientY - panState.startPointerY
@@ -771,6 +831,34 @@ export function ArchitectureCanvas({
           )
         }}
         onPointerUp={(e) => {
+          if (areaDrawState) {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId)
+            }
+            const x = Math.min(areaDrawState.startX, areaDrawState.currentX)
+            const y = Math.min(areaDrawState.startY, areaDrawState.currentY)
+            const w = Math.abs(areaDrawState.currentX - areaDrawState.startX)
+            const h = Math.abs(areaDrawState.currentY - areaDrawState.startY)
+            setAreaDrawState(null)
+            if (w >= 24 && h >= 24) {
+              onCreateGroupFromArea({
+                x: Math.round(x),
+                y: Math.round(y),
+                width: Math.max(160, Math.round(w)),
+                height: Math.max(100, Math.round(h)),
+              })
+              if (isAreaDrawMode) onToggleAreaDrawMode(false)
+            } else if (isAreaDrawMode) {
+              onCreateGroupFromArea({
+                x: Math.round(x - 140),
+                y: Math.round(y - 90),
+                width: 280,
+                height: 180,
+              })
+              onToggleAreaDrawMode(false)
+            }
+            return
+          }
           if (!panState) return
           if (e.currentTarget.hasPointerCapture(e.pointerId)) {
             e.currentTarget.releasePointerCapture(e.pointerId)
@@ -906,7 +994,7 @@ export function ArchitectureCanvas({
                   backgroundColor: isDark ? theme.darkFillRgba : theme.fillRgba,
                 }}
                 className={cn(
-                  'pointer-events-none absolute rounded-2xl border-2 border-dashed transition-shadow',
+                  'group/zone pointer-events-none absolute rounded-2xl border-2 border-dashed transition-shadow',
                   isSelected && 'ring-2 ring-indigo-500/35 shadow-sm',
                 )}
               >
@@ -963,9 +1051,76 @@ export function ArchitectureCanvas({
                   <span>{group.name}</span>
                   <span className="opacity-70">({box.memberCount})</span>
                 </div>
+
+                {/* Area Resize Handle */}
+                <div
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return
+                    e.stopPropagation()
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                    onSelect({ kind: 'group', id: group.id })
+                    setGroupResizeState({
+                      groupId: group.id,
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      left: box.left,
+                      top: box.top,
+                      startWidth: box.width,
+                      startHeight: box.height,
+                    })
+                  }}
+                  onPointerMove={(e) => {
+                    if (!groupResizeState || groupResizeState.groupId !== group.id) return
+                    const dx = (e.clientX - groupResizeState.startClientX) / zoom
+                    const dy = (e.clientY - groupResizeState.startClientY) / zoom
+                    onUpdateGroup(group.id, {
+                      bounds: {
+                        x: Math.round(groupResizeState.left),
+                        y: Math.round(groupResizeState.top),
+                        width: Math.max(160, Math.round(groupResizeState.startWidth + dx)),
+                        height: Math.max(100, Math.round(groupResizeState.startHeight + dy)),
+                      },
+                    })
+                  }}
+                  onPointerUp={(e) => {
+                    if (!groupResizeState) return
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                      e.currentTarget.releasePointerCapture(e.pointerId)
+                    }
+                    setGroupResizeState(null)
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                  title="Drag to resize group area"
+                  style={{ borderColor: theme.strokeHex }}
+                  className={cn(
+                    'pointer-events-auto absolute -right-1.5 -bottom-1.5 size-3.5 cursor-nwse-resize rounded-sm border-2 bg-background shadow-xs transition-opacity',
+                    isSelected ? 'opacity-100' : 'opacity-0 group-hover/zone:opacity-100',
+                  )}
+                />
               </div>
             )
           })}
+
+          {areaDrawState && (() => {
+            const ax = Math.min(areaDrawState.startX, areaDrawState.currentX)
+            const ay = Math.min(areaDrawState.startY, areaDrawState.currentY)
+            const aw = Math.abs(areaDrawState.currentX - areaDrawState.startX)
+            const ah = Math.abs(areaDrawState.currentY - areaDrawState.startY)
+            const previewBounds: GroupBounds = { x: ax, y: ay, width: aw, height: ah }
+            const countInside = nodes.filter((n) =>
+              isNodeCenterInsideBounds(n, previewBounds),
+            ).length
+            return (
+              <div
+                style={{ left: ax, top: ay, width: aw, height: ah }}
+                className="pointer-events-none absolute z-30 rounded-2xl border-2 border-dashed border-primary bg-primary/10"
+              >
+                <span className="absolute -top-3 left-3 rounded-full bg-primary px-2 py-0.5 font-mono text-[10px] font-semibold text-primary-foreground shadow-xs">
+                  New Area ({countInside} {countInside === 1 ? 'module' : 'modules'})
+                </span>
+              </div>
+            )
+          })()}
           <svg
             width={1}
             height={1}

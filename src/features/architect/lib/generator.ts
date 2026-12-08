@@ -25,6 +25,7 @@ import type {
 
 export interface ParsedDesign {
   summary: string
+  clientOutput?: string
   flow: string[]
   nodes: DesignNode[]
   edges: DesignEdge[]
@@ -91,7 +92,7 @@ interface ServerGeneratePayload extends GenerationResponse {
   error?: string
 }
 
-function synthesizeLocalArchitecture(
+export function synthesizeLocalArchitecture(
   description: string,
   detailLevel: DesignDetailLevel,
 ): ServerGeneratePayload {
@@ -99,7 +100,7 @@ function synthesizeLocalArchitecture(
   const isAws = /\b(aws|ec2|lambda|s3|rds|dynamodb|sqs|sns|cloudfront|vpc)\b/.test(q)
   const isK8s = /\b(kubernetes|k8s|docker|eks|container|pod)\b/.test(q)
   const isAutomation = /\b(n8n|zapier|make|workflow|automation|webhook|cron|rpa|etl|airflow|temporal)\b/.test(q)
-  const isAi = /\b(ai|llm|rag|agent|vector|embedding|copilot|chatbot|gemini|gpt|claude)\b/.test(q)
+  const isAi = /\b(ai|llm|rag|agent|vector|embedding|copilot|chatbot|gemini|gpt|claude|openrouter)\b/.test(q)
   const isCommerce = /\b(shop|store|ecommerce|e-commerce|checkout|cart|payment|stripe|upi|marketplace|order)\b/.test(q)
   const isRealtime = /\b(chat|websocket|realtime|real-time|live|collab|multiplayer|feed)\b/.test(q)
   const isAnalytics = /\b(analytics|warehouse|metrics|telemetry|iot|timeseries|bi)\b/.test(q)
@@ -230,14 +231,35 @@ function synthesizeLocalArchitecture(
     addLink(computeId, 'monitor', 'Telemetry')
   }
 
+  // Close the loop back to Client device so user receives outputs & live pushes
+  const responseSourceId = detailLevel !== 'low' ? 'api_gw' : computeId
+  addLink(responseSourceId, 'client', isAi ? '200 SSE Stream' : '200 JSON Response')
+  if (components.some((c) => c.id === 'ws_hub')) {
+    addLink('ws_hub', 'client', 'WSS Live Push')
+  }
+  if (components.some((c) => c.id === 'alerts')) {
+    addLink('alerts', 'client', 'Push Notification')
+  }
+
+  const clientOutput = isAi
+    ? 'Client receives immediate HTTP 200 streamed Markdown tokens + RAG source citations via SSE, followed by saved conversation state.'
+    : isCommerce
+      ? 'Client renders HTTP 200 catalog/cart JSON, instant order confirmation ID ({ orderId, status, receiptUrl }), and live push shipping updates.'
+      : isRealtime
+        ? 'Client renders ranked feed/timeline JSON from Fast Memory Cache plus instant sub-second live presence & update events via WebSocket Push.'
+        : isAutomation
+          ? 'Client / Caller gets an immediate 202 Accepted job receipt JSON ({ executionId, status: "running" }) plus webhook callback / notification upon completion.'
+          : 'Client receives HTTP 200 structured JSON payload ({ status: "ok", data, requestId }) returned cleanly through the Gateway, plus async Push Notifications.'
+
   const levelLabel = DETAIL_LEVEL_META[detailLevel].label
   return {
-    summary: `Synthesized a ${levelLabel} architecture tailored to your prompt (${components.length} components) while no backend /api/generate server was attached. Add GEMINI_API_KEY in .env with npm run dev for live Gemini generation.`,
+    summary: `Synthesized a ${levelLabel} closed-loop architecture (${components.length} components) with explicit response/push paths back to the User App. Add OPENROUTER_API_KEY in .env with npm run dev for live OpenRouter free-model generation.`,
+    clientOutput,
     flow: [
       'User App sends requests cleanly through edge caching and API Gateway security.',
       'Backend compute processes requests using Fast Memory Cache before querying the database.',
       'Heavy tasks and alerts offload asynchronously through the Queue without blocking users.',
-      'Persistent records and media assets remain safely stored across databases and file buckets.',
+      'API Gateway, WebSocket Hub, and Push Alerts return JSON payloads, streams, and notifications back to the User App.',
     ],
     components,
     links,
@@ -305,6 +327,10 @@ export function hydrateGenerationResponse(
       typeof raw.summary === 'string' && raw.summary.trim()
         ? raw.summary.trim()
         : 'AI-generated system architecture.',
+    clientOutput:
+      typeof raw.clientOutput === 'string' && raw.clientOutput.trim()
+        ? raw.clientOutput.trim()
+        : undefined,
     flow,
     nodes: autoLayoutNodes(nodes, edges),
     edges,
@@ -381,6 +407,7 @@ export interface SanitizedWorkspace {
   edges: DesignEdge[]
   groups: DesignGroup[]
   summary: string
+  clientOutput?: string
   flow: string[]
 }
 
@@ -554,14 +581,31 @@ export function sanitizeWorkspaceObject(raw: unknown): SanitizedWorkspace | null
       const rawMembers = Array.isArray(g.nodeIds) ? g.nodeIds : []
       const nodeIds = rawMembers
         .filter((nid): nid is string => typeof nid === 'string' && seenNodeIds.has(nid))
-      if (nodeIds.length === 0) continue
+      let bounds: DesignGroup['bounds']
+      if (g.bounds && typeof g.bounds === 'object') {
+        const b = g.bounds as Record<string, unknown>
+        const bx = clampCoord(b.x, 0)
+        const by = clampCoord(b.y, 0)
+        const bw = clampInt(b.width, 120, 20000)
+        const bh = clampInt(b.height, 80, 20000)
+        if (bw !== undefined && bh !== undefined) {
+          bounds = { x: bx, y: by, width: bw, height: bh }
+        }
+      }
+      if (nodeIds.length === 0 && !bounds) continue
       seenGroupIds.add(id)
       const color =
         typeof g.color === 'string' && g.color in GROUP_COLOR_META
           ? (g.color as GroupColorId)
           : 'indigo'
       const name = typeof g.name === 'string' && g.name.trim() ? g.name.trim().slice(0, 80) : 'Group'
-      groups.push({ id, name, color, nodeIds: Array.from(new Set(nodeIds)) })
+      groups.push({
+        id,
+        name,
+        color,
+        nodeIds: Array.from(new Set(nodeIds)),
+        ...(bounds ? { bounds } : {}),
+      })
     }
   }
 
@@ -584,6 +628,9 @@ export function sanitizeWorkspaceObject(raw: unknown): SanitizedWorkspace | null
     edges,
     groups,
     summary: typeof record.summary === 'string' ? record.summary.slice(0, 2000) : '',
+    ...(typeof record.clientOutput === 'string' && record.clientOutput.trim()
+      ? { clientOutput: record.clientOutput.trim().slice(0, 1500) }
+      : {}),
     flow,
   }
 }

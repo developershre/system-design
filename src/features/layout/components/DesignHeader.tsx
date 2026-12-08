@@ -1,6 +1,7 @@
 import {
   Blocks,
   Box,
+  FolderTree,
   Download,
   Layers,
   Moon,
@@ -14,9 +15,13 @@ import { Button } from '@/components/ui/button'
 import { useSidebar } from '@/components/ui/sidebar'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { SidebarTabId } from '@/features/layout/components/WorkspaceSidebar'
 import type { ViewMode } from '@/types/design'
 
 interface DesignHeaderProps {
+  sidebarTab: SidebarTabId
+  onOpenSidebarTab: (tab: SidebarTabId) => void
+  fileCount: number
   viewMode: ViewMode
   onChangeViewMode: (mode: ViewMode) => void
   isArchitectOpen: boolean
@@ -30,6 +35,9 @@ interface DesignHeaderProps {
 }
 
 export function DesignHeader({
+  sidebarTab,
+  onOpenSidebarTab,
+  fileCount,
   viewMode,
   onChangeViewMode,
   isArchitectOpen,
@@ -41,8 +49,17 @@ export function DesignHeader({
   isDark,
   onToggleTheme,
 }: DesignHeaderProps) {
-  const { toggleSidebar, open, openMobile, isMobile } = useSidebar()
+  const { toggleSidebar, open, openMobile, isMobile, setOpen } = useSidebar()
   const sidebarActive = isMobile ? openMobile : open
+
+  const handleTabButton = (target: SidebarTabId) => {
+    if (sidebarActive && sidebarTab === target) {
+      toggleSidebar()
+    } else {
+      onOpenSidebarTab(target)
+      setOpen(true)
+    }
+  }
 
   return (
     <header className="z-30 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-border bg-card/95 px-3 backdrop-blur-sm">
@@ -108,8 +125,29 @@ export function DesignHeader({
               <Button
                 type="button"
                 size="sm"
-                variant={sidebarActive ? 'secondary' : 'outline'}
-                onClick={toggleSidebar}
+                variant={sidebarActive && sidebarTab === 'files' ? 'secondary' : 'outline'}
+                onClick={() => handleTabButton('files')}
+                className="h-8 gap-1.5 text-xs"
+              />
+            }
+          >
+            <FolderTree className="size-3.5" />
+            <span className="hidden lg:inline">Explorer</span>
+            <Badge variant="secondary" className="h-4 px-1 font-mono text-[9px]">
+              {fileCount}
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent>Toggle File Explorer (F)</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                size="sm"
+                variant={sidebarActive && sidebarTab === 'components' ? 'secondary' : 'outline'}
+                onClick={() => handleTabButton('components')}
                 className="h-8 gap-1.5 text-xs"
               />
             }
@@ -117,7 +155,7 @@ export function DesignHeader({
             <Blocks className="size-3.5" />
             <span className="hidden lg:inline">Components</span>
           </TooltipTrigger>
-          <TooltipContent>Toggle Components Sidebar (K)</TooltipContent>
+          <TooltipContent>Toggle Components Catalog (K)</TooltipContent>
         </Tooltip>
 
         <Tooltip>

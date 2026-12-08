@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { AlertCircle, Check, Copy, Download, Upload } from 'lucide-react'
+import { AlertCircle, Check, Copy, Download, FilePlus2, Upload } from 'lucide-react'
+import { slugifyFilename } from '@/features/files/lib/fileStore'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,9 +21,11 @@ import { Textarea } from '@/components/ui/textarea'
 interface ExportSettingsSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  activeFileName: string
   mermaidOutput: string
   jsonOutput: string
   onImportJson: (jsonText: string) => string | null
+  onImportAsNewFile: (jsonText: string, fileNameHint?: string) => string | null
 }
 
 type TabId = 'export' | 'import' | 'controls'
@@ -30,13 +33,16 @@ type TabId = 'export' | 'import' | 'controls'
 export function ExportSettingsSheet({
   open,
   onOpenChange,
+  activeFileName,
   mermaidOutput,
   jsonOutput,
   onImportJson,
+  onImportAsNewFile,
 }: ExportSettingsSheetProps) {
   const [tab, setTab] = useState<TabId>('export')
   const [copiedMode, setCopiedMode] = useState<'mermaid' | 'json' | null>(null)
   const [importText, setImportText] = useState('')
+  const [uploadedFileName, setUploadedFileName] = useState<string | undefined>(undefined)
   const [importError, setImportError] = useState<string | null>(null)
 
   const handleCopy = async (text: string, mode: 'mermaid' | 'json') => {
@@ -54,18 +60,21 @@ export function ExportSettingsSheet({
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = 'design-system-architecture.json'
+    a.download = `${slugifyFilename(activeFileName)}.json`
     a.click()
     URL.revokeObjectURL(url)
   }
 
-  const handleImportSubmit = () => {
-    const err = onImportJson(importText)
+  const handleImportSubmit = (asNewFile: boolean) => {
+    const err = asNewFile
+      ? onImportAsNewFile(importText, uploadedFileName)
+      : onImportJson(importText)
     if (err) {
       setImportError(err)
     } else {
       setImportError(null)
       setImportText('')
+      setUploadedFileName(undefined)
       onOpenChange(false)
     }
   }
@@ -78,10 +87,12 @@ export function ExportSettingsSheet({
       e.target.value = ''
       return
     }
+    const baseName = file.name.replace(/\.json$/i, '')
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setImportText(reader.result)
+        setUploadedFileName(baseName)
         setImportError(null)
       }
     }
@@ -231,15 +242,27 @@ export function ExportSettingsSheet({
                   </Alert>
                 )}
 
-                <Button
-                  type="button"
-                  className="w-full gap-1.5"
-                  onClick={handleImportSubmit}
-                  disabled={!importText.trim()}
-                >
-                  <Upload className="size-3.5" />
-                  Load architecture onto board
-                </Button>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="gap-1.5"
+                    onClick={() => handleImportSubmit(false)}
+                    disabled={!importText.trim()}
+                  >
+                    <Upload className="size-3.5" />
+                    Replace Current
+                  </Button>
+                  <Button
+                    type="button"
+                    className="gap-1.5"
+                    onClick={() => handleImportSubmit(true)}
+                    disabled={!importText.trim()}
+                  >
+                    <FilePlus2 className="size-3.5" />
+                    Import as New File
+                  </Button>
+                </div>
               </TabsContent>
 
               <TabsContent value="controls" className="space-y-4">

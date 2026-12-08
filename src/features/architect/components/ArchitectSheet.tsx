@@ -30,6 +30,9 @@ interface ArchitectSheetProps {
   isGenerating: boolean
   error: string | null
   summary: string
+  clientOutput: string
+  liveClientOutput: string
+  hasClientReturnPath: boolean
   flow: string[]
   hasNodes: boolean
   onReplaySim: () => void
@@ -46,6 +49,9 @@ export function ArchitectSheet({
   isGenerating,
   error,
   summary,
+  clientOutput,
+  liveClientOutput,
+  hasClientReturnPath,
   flow,
   hasNodes,
   onReplaySim,
@@ -177,6 +183,36 @@ export function ArchitectSheet({
             </Button>
 
             {/* Summary & Main Flow for last generated design */}
+            {(clientOutput || (hasNodes && liveClientOutput)) && (
+              <>
+                <Separator />
+                <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      What Client Device Sees
+                    </span>
+                    <Badge
+                      variant={hasClientReturnPath ? 'outline' : 'destructive'}
+                      className="text-[10px]"
+                    >
+                      {hasClientReturnPath ? 'Closed-Loop Response' : 'Missing Return Path'}
+                    </Badge>
+                  </div>
+                  {clientOutput && (
+                    <p className="text-xs leading-relaxed text-foreground/90">
+                      {clientOutput}
+                    </p>
+                  )}
+                  {hasNodes && liveClientOutput && (
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      <span className="font-semibold text-foreground/80">Live board: </span>
+                      {liveClientOutput}
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
+
             {summary && (
               <>
                 <Separator />

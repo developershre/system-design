@@ -48,6 +48,8 @@ export interface SimulationReport {
   optimizationTips: string[]
   overallStatus: 'healthy' | 'degraded' | 'overloaded'
   insight: string
+  hasClientReturnPath: boolean
+  clientDeviceOutput: string
 }
 
 /**
@@ -76,6 +78,9 @@ export function analyzeAndSimulate(
       optimizationTips: [],
       overallStatus: 'healthy',
       insight: 'Add modules to the canvas to simulate request flow.',
+      hasClientReturnPath: false,
+      clientDeviceOutput:
+        'Add a Client Device and wire request + response/push paths to preview what the device receives.',
     }
   }
 
@@ -163,23 +168,47 @@ export function analyzeAndSimulate(
   )
 
   const dbNodes = nodes.filter((n) => getComponentArchetype(n.type) === 'database')
-  const cacheNodes = nodes.filter((n) => n.type === 'cache')
+  const cacheNodes = nodes.filter((n) => n.type === 'cache' || n.type === 'aws_elasticache')
   const hasCache = cacheNodes.length > 0
-  const hasCdn = hasType('cdn') || hasType('aws_cloudfront') || hasType('dns')
+  const hasCdn =
+    hasType('cdn') ||
+    hasType('cdn_edge_worker') ||
+    hasType('aws_cloudfront') ||
+    hasType('dns') ||
+    hasType('aws_route53')
   const hasLoadBalancer =
     hasType('load_balancer') ||
+    hasType('aws_alb') ||
+    hasType('nginx_ingress') ||
     hasType('reverse_proxy') ||
     hasType('kubernetes') ||
+    hasType('aws_eks') ||
     hasType('service_mesh')
   const hasGateway =
     hasType('api_gateway') ||
+    hasType('aws_api_gateway') ||
+    hasType('grpc_gateway') ||
+    hasType('llm_gateway') ||
     hasType('graphql_api') ||
     hasType('reverse_proxy') ||
-    hasType('firewall')
+    hasType('nginx_ingress') ||
+    hasType('firewall') ||
+    hasType('aws_waf') ||
+    hasType('circuit_breaker') ||
+    hasType('rate_limiter')
   const hasAutoScaleCompute =
-    hasType('aws_lambda') || hasType('kubernetes') || hasType('service_mesh')
+    hasType('aws_lambda') ||
+    hasType('aws_ecs') ||
+    hasType('aws_eks') ||
+    hasType('kubernetes') ||
+    hasType('service_mesh')
   const hasQueue = nodes.some((n) => getComponentArchetype(n.type) === 'queue')
-  const hasMonitoring = hasType('monitoring') || hasType('audit_log')
+  const hasMonitoring =
+    hasType('monitoring') ||
+    hasType('aws_cloudwatch') ||
+    hasType('prometheus_grafana') ||
+    hasType('opentelemetry_collector') ||
+    hasType('audit_log')
 
   const cdnEdgeOffloadPct = hasCdn ? 22 : 0
 
@@ -279,7 +308,16 @@ export function analyzeAndSimulate(
       health = 'warn'
       reason = 'Disconnected module — drag a connection handle to wire it into the flow.'
     } else if (node.type === 'client') {
-      if (trafficRps >= 25000 && !hasCdn) {
+      const hasReturnPath = (incomingCount.get(node.id) ?? 0) > 0
+      const hasOutgoing = (outgoing.get(node.id)?.length ?? 0) > 0
+      if (hasOutgoing && !hasReturnPath) {
+        health = 'warn'
+        reason =
+          'Requests leave this client, but no return/response/push edge connects back — client stalls without visible output.'
+        optimizationTipSet.add(
+          `Add a return edge back to ${node.name} (e.g. "200 JSON Response", "SSE Stream", or "Push Notification") so the device receives output.`,
+        )
+      } else if (trafficRps >= 25000 && !hasCdn) {
         health = 'warn'
         reason = 'High global traffic without a CDN or CloudFront — origin serves static traffic.'
         optimizationTipSet.add('Add a CDN or CloudFront in front of Client to trim edge RTT by ~22%.')
@@ -528,15 +566,30 @@ export function analyzeAndSimulate(
     } else if (
       toNode?.type === 'queue' ||
       fromNode?.type === 'queue' ||
+      toNode?.type === 'kafka_broker' ||
+      fromNode?.type === 'kafka_broker' ||
+      toNode?.type === 'rabbitmq_broker' ||
+      fromNode?.type === 'rabbitmq_broker' ||
       toNode?.type === 'aws_sqs_sns' ||
       fromNode?.type === 'aws_sqs_sns' ||
+      toNode?.type === 'aws_kinesis' ||
+      fromNode?.type === 'aws_kinesis' ||
+      toNode?.type === 'aws_eventbridge' ||
+      fromNode?.type === 'aws_eventbridge' ||
+      toNode?.type === 'dlq' ||
+      toNode?.type === 'cdc_connector' ||
+      fromNode?.type === 'cdc_connector' ||
       toNode?.type === 'event_stream' ||
       fromNode?.type === 'event_stream' ||
       toNode?.type === 'worker' ||
+      toNode?.type === 'blob_cdn_origin' ||
       toNode?.type === 'n8n' ||
       toNode?.type === 'zapier_make' ||
       toNode?.type === 'temporal_workflow' ||
+      toNode?.type === 'aws_step_functions' ||
       toNode?.type === 'airflow_etl' ||
+      toNode?.type === 'etl_pipeline' ||
+      toNode?.type === 'rag_indexer' ||
       toNode?.type === 'rpa_bot' ||
       fromNode?.type === 'cron' ||
       /queue|sqs|sns|kafka|stream|worker|n8n|zapier|temporal|airflow|etl|dag|rpa|cron|fan-out|async|job|event|trigger/.test(
@@ -554,6 +607,7 @@ export function analyzeAndSimulate(
       toNode?.type === 'aws_dynamodb' ||
       toNode?.type === 'vector_db' ||
       toNode?.type === 'data_warehouse' ||
+      toNode?.type === 'aws_redshift' ||
       toNode?.type === 'aws_s3' ||
       toNode?.type === 'object_storage' ||
       toNode?.type === 'payment_gateway' ||
@@ -565,16 +619,58 @@ export function analyzeAndSimulate(
       edgePacketKinds[edge.id] = 'write'
     } else if (
       toNode?.type === 'cache' ||
+      toNode?.type === 'aws_elasticache' ||
       toNode?.type === 'search' ||
       toNode?.type === 'ai_agent' ||
       /read|cache|query|lookup|fetch|rag|llm|prompt/.test(label)
     ) {
       edgePacketKinds[edge.id] = 'pull_query'
-    } else if (toNode?.type === 'client' || /response|push|notify/.test(label)) {
+    } else if (
+      toNode?.type === 'client' ||
+      /response|push|notify|200|ack|return|reply|stream|deliver|output/.test(label)
+    ) {
       edgePacketKinds[edge.id] = 'response'
     } else {
       edgePacketKinds[edge.id] = 'request'
     }
+  }
+
+  const clientIds = new Set(clients.map((c) => c.id))
+  const clientReturnEdges = edges.filter(
+    (e) => nodeById.has(e.from) && nodeById.has(e.to) && clientIds.has(e.to),
+  )
+  const hasExplicitClientReturn = clientReturnEdges.length > 0
+  const hasClientReturnPath =
+    clients.length === 0 ? edges.length > 0 : hasExplicitClientReturn
+
+  const returnChannels = clientReturnEdges
+    .map((e) => {
+      const fromName = nodeById.get(e.from)?.name ?? 'Backend'
+      const edgeLabel = e.label?.trim() || 'Response'
+      return `${fromName} (${edgeLabel})`
+    })
+    .slice(0, 3)
+
+  let clientDeviceOutput = ''
+  if (clients.length === 0) {
+    clientDeviceOutput =
+      'No Client Device node on the canvas — add a Client Device and wire return links (e.g. 200 JSON, WSS Push) to observe end-user output.'
+  } else if (edges.length === 0) {
+    clientDeviceOutput =
+      'Client Device is unconnected — wire outbound requests and a return link so the device can receive responses.'
+  } else if (!hasExplicitClientReturn) {
+    clientDeviceOutput =
+      'One-way pipeline detected: data flows into backend containers, but 0 return links come back to the Client Device. The device sees a hanging loading spinner or HTTP 504 timeout until you wire a Response, Stream, or Push edge back to Client.'
+  } else if (bottleneckCount > 0) {
+    clientDeviceOutput = `Degraded response via ${returnChannels.join(', ')}: device sees intermittent HTTP 503 / timeout spikes (p95 ${p95LatencyMs}ms, goodput ${effectiveThroughputRps.toLocaleString()}/${trafficRps.toLocaleString()} rps) until overloaded tiers are scaled.`
+  } else if (
+    clientReturnEdges.some((e) =>
+      /wss|websocket|ws|stream|sse|token|live|push|notify/.test(e.label.toLowerCase()),
+    )
+  ) {
+    clientDeviceOutput = `Live closed-loop output via ${returnChannels.join(', ')}: client device receives real-time pushed events / streamed updates at ~${estimatedLatencyMs}ms p50 (${p95LatencyMs}ms p95)${hasCache || hasCdn ? ` with ${cacheHitRatePct}% edge/cache offload` : ''}.`
+  } else {
+    clientDeviceOutput = `Healthy closed-loop output via ${returnChannels.join(', ')}: client device renders HTTP 200 JSON/UI state in ~${estimatedLatencyMs}ms p50 (${p95LatencyMs}ms p95)${hasCache || hasCdn ? `, ${cacheHitRatePct}% served fast from cache/CDN` : ''}.`
   }
 
   return {
@@ -592,5 +688,7 @@ export function analyzeAndSimulate(
     optimizationTips,
     overallStatus,
     insight,
+    hasClientReturnPath,
+    clientDeviceOutput,
   }
 }

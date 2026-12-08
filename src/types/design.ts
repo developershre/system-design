@@ -32,12 +32,42 @@ export type ModuleType =
   | 'monitoring'
   | 'aws_lambda'
   | 'aws_ec2'
+  | 'aws_ecs'
+  | 'aws_eks'
   | 'aws_s3'
   | 'aws_rds'
   | 'aws_dynamodb'
+  | 'aws_redshift'
+  | 'aws_elasticache'
   | 'aws_sqs_sns'
+  | 'aws_kinesis'
+  | 'aws_eventbridge'
+  | 'aws_step_functions'
+  | 'aws_api_gateway'
+  | 'aws_alb'
+  | 'aws_route53'
+  | 'aws_cognito'
+  | 'aws_waf'
+  | 'aws_secrets_manager'
+  | 'aws_cloudwatch'
   | 'aws_cloudfront'
   | 'aws_vpc'
+  | 'rate_limiter'
+  | 'cdc_connector'
+  | 'distributed_lock'
+  | 'dlq'
+  | 'etl_pipeline'
+  | 'kafka_broker'
+  | 'rabbitmq_broker'
+  | 'grpc_gateway'
+  | 'circuit_breaker'
+  | 'cdn_edge_worker'
+  | 'blob_cdn_origin'
+  | 'prometheus_grafana'
+  | 'opentelemetry_collector'
+  | 'nginx_ingress'
+  | 'llm_gateway'
+  | 'rag_indexer'
   | 'docker'
   | 'kubernetes'
   | 'terraform'
@@ -55,11 +85,19 @@ export type DesignDetailLevel = 'low' | 'mid' | 'high'
 
 export type GroupColorId = 'indigo' | 'emerald' | 'sky' | 'amber' | 'rose' | 'slate'
 
+export interface GroupBounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export interface DesignGroup {
   id: string
   name: string
   color: GroupColorId
   nodeIds: string[]
+  bounds?: GroupBounds
 }
 
 export type DeliveryMode =
@@ -184,6 +222,7 @@ export interface GeneratedLink {
 
 export interface GenerationResponse {
   summary: string
+  clientOutput?: string
   flow: string[]
   components: GeneratedComponent[]
   links: GeneratedLink[]
@@ -196,3 +235,35 @@ export type Selection =
   | null
 
 export type ViewMode = '3d-iso' | '3d-orbit' | '2d'
+
+export interface ArchitectureFolder {
+  id: string
+  name: string
+  createdAt: number
+  updatedAt: number
+}
+
+export interface ArchitectureFile {
+  id: string
+  name: string
+  folderId: string | null
+  createdAt: number
+  updatedAt: number
+  prompt: string
+  detailLevel: DesignDetailLevel
+  nodes: DesignNode[]
+  edges: DesignEdge[]
+  groups: DesignGroup[]
+  summary: string
+  clientOutput?: string
+  flow: string[]
+  trafficRps: number
+  viewMode?: ViewMode
+}
+
+export interface WorkspaceFileIndex {
+  version: 1
+  activeFileId: string
+  folders: ArchitectureFolder[]
+  files: ArchitectureFile[]
+}

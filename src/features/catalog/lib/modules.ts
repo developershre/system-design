@@ -861,6 +861,316 @@ export const MODULE_DEFINITIONS: ModuleDefinition[] = [
     accentClass: 'border-l-red-500',
     badgeClass: 'bg-red-500/10 text-red-700 dark:text-red-300',
   },
+  {
+    type: 'aws_api_gateway',
+    label: 'AWS API Gateway',
+    role: 'Managed REST, HTTP & WebSocket API edge proxy',
+    simpleAnalogy: 'Like a cloud receptionist checking API keys, enforcing quotas, and routing every call cleanly to Lambda or ECS.',
+    purpose:
+      'Fully managed AWS entry door for REST, HTTP, and WebSocket APIs with built-in Cognito/JWT auth, throttling, and caching.',
+    howItWorks:
+      'Terminates TLS at the AWS edge, verifies auth tokens and usage plans, and forwards payloads directly to Lambda, ALB, or EventBridge.',
+    whenToUse: [
+      'Exposing serverless Lambda or ECS microservices publicly with zero proxy maintenance',
+      'Enforcing per-client API keys, burst limits, and WebSocket connections on AWS',
+    ],
+    connectsWith: ['AWS Global CDN (CloudFront)', 'Serverless Function (Lambda)', 'AWS Cognito / IAM'],
+    scalingTip:
+      'Prefer HTTP APIs over REST APIs where advanced transformations aren’t needed—HTTP APIs cut cost by ~70% and lower latency.',
+    examples: 'Amazon API Gateway (HTTP / REST / WebSocket)',
+    column: 1,
+    category: 'aws',
+    accentClass: 'border-l-violet-500',
+    badgeClass: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+  },
+  {
+    type: 'aws_alb',
+    label: 'AWS Load Balancer (ALB)',
+    role: 'Routes L7 HTTP/gRPC traffic across AWS targets',
+    simpleAnalogy: 'Like an intelligent highway interchange directing /api and /auth lanes evenly to healthy servers.',
+    purpose:
+      'Elastic Layer-7 Application Load Balancer spreading HTTP/HTTPS/gRPC traffic across ECS tasks, EC2 instances, or Lambda.',
+    howItWorks:
+      'Inspects host headers and URL paths, runs continuous target health checks, and removes unhealthy targets automatically across Availability Zones.',
+    whenToUse: [
+      'Fronting ECS Fargate services, EC2 Auto Scaling groups, or Kubernetes Ingress on AWS',
+      'Blue/green or canary weighted deployments across target groups',
+    ],
+    connectsWith: ['AWS API Gateway', 'AWS ECS / Fargate', 'AWS Private Network (VPC)'],
+    scalingTip:
+      'Enable slow-start mode on new target groups so freshly booted containers warm up caches before taking full traffic.',
+    examples: 'AWS Application Load Balancer (ALB), Network Load Balancer (NLB)',
+    column: 1,
+    category: 'aws',
+    accentClass: 'border-l-teal-500',
+    badgeClass: 'bg-teal-500/10 text-teal-700 dark:text-teal-300',
+  },
+  {
+    type: 'aws_ecs',
+    label: 'AWS ECS / Fargate',
+    role: 'Serverless Docker container orchestration on AWS',
+    simpleAnalogy: 'Like running your Docker containers on autopilot—AWS supplies and scales the servers invisibly.',
+    purpose:
+      'Runs containerized APIs and workers on AWS without managing Kubernetes control planes or patching EC2 OS hosts.',
+    howItWorks:
+      'Schedules task definitions across Availability Zones on Fargate or EC2 capacity providers and auto-scales tasks based on CPU or SQS queue depth.',
+    whenToUse: [
+      'Teams wanting Docker microservice scale with minimal DevOps overhead',
+      'Long-running APIs, WebSockets, or batch workers exceeding Lambda’s 15-minute limit',
+    ],
+    connectsWith: ['AWS Load Balancer (ALB)', 'AWS ElastiCache', 'AWS SQL Database (RDS)'],
+    scalingTip:
+      'Combine Fargate Spot for async background worker services with On-Demand tasks for latency-sensitive APIs.',
+    examples: 'Amazon ECS, AWS Fargate, AWS App Runner',
+    column: 2,
+    category: 'aws',
+    accentClass: 'border-l-orange-500',
+    badgeClass: 'bg-orange-500/10 text-orange-700 dark:text-orange-300',
+  },
+  {
+    type: 'aws_elasticache',
+    label: 'AWS ElastiCache (Redis)',
+    role: 'Managed in-memory Redis/Valkey cache cluster',
+    simpleAnalogy: 'Like a high-speed RAM vault right next to your AWS compute so hot reads return in under a millisecond.',
+    purpose:
+      'Fully managed sub-millisecond Redis and Valkey clusters for caching queries, rate limiting, leaderboards, and user sessions.',
+    howItWorks:
+      'Keeps hot key-value data shards in memory across Availability Zones with automatic failover and Multi-AZ read replicas.',
+    whenToUse: [
+      'Protecting AWS RDS from read spikes and repetitive joins',
+      'Distributed session stores, pub/sub fan-out, and sliding-window rate counters',
+    ],
+    connectsWith: ['AWS ECS / Fargate', 'Serverless Function (Lambda)', 'AWS SQL Database (RDS)'],
+    scalingTip:
+      'Enable Cluster Mode with multiple shards and set maxmemory-policy to allkeys-lru or volatile-lfu to prevent eviction storms.',
+    examples: 'Amazon ElastiCache for Redis / Valkey, MemoryDB',
+    column: 3,
+    category: 'aws',
+    accentClass: 'border-l-rose-500',
+    badgeClass: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
+  },
+  {
+    type: 'aws_route53',
+    label: 'AWS Route 53 DNS',
+    role: 'Global cloud DNS & latency-based failover routing',
+    simpleAnalogy: 'Like an intelligent GPS directing global users to the fastest healthy AWS region automatically.',
+    purpose:
+      'Highly available authoritative DNS service with latency, geo-proximity, weighted, and health-checked failover routing.',
+    howItWorks:
+      'Resolves domain names at edge DNS resolvers worldwide and shifts traffic automatically away from unhealthy regional ALBs or CloudFront distributions.',
+    whenToUse: [
+      'Multi-region active-active or disaster-recovery DNS failover on AWS',
+      'Routing global users to their nearest regional AWS deployment',
+    ],
+    connectsWith: ['User App (Client)', 'AWS Global CDN (CloudFront)', 'AWS Load Balancer (ALB)'],
+    scalingTip:
+      'Use Alias records (zero DNS query fee inside AWS) pointing to CloudFront or ALB instead of external CNAME chains.',
+    examples: 'Amazon Route 53, Private Hosted Zones, Traffic Flow',
+    column: 0,
+    category: 'aws',
+    accentClass: 'border-l-cyan-600',
+    badgeClass: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
+  },
+  {
+    type: 'aws_cognito',
+    label: 'AWS Cognito / IAM',
+    role: 'Managed user pools, OAuth2 & JWT identity',
+    simpleAnalogy: 'Like an enterprise security badge office issuing verified JWT passes and enforcing role permissions.',
+    purpose:
+      'Handles sign-up, MFA, social SSO, OIDC/SAML federation, and short-lived JWT issuance integrated natively with AWS API Gateway.',
+    howItWorks:
+      'Verifies user credentials or external SSO, mints signed RS256 JWT tokens, and lets API Gateway/ALB authorize requests without hitting your DB.',
+    whenToUse: [
+      'Adding secure login, MFA, and social SSO to AWS web/mobile apps cleanly',
+      'Offloading JWT validation directly onto AWS API Gateway authorizers',
+    ],
+    connectsWith: ['User App (Client)', 'AWS API Gateway', 'AWS ECS / Fargate'],
+    scalingTip:
+      'Verify Cognito JWKS public keys locally in gateway cache so auth checks add <2ms overhead per request.',
+    examples: 'Amazon Cognito User Pools, AWS IAM Identity Center',
+    column: 1,
+    category: 'aws',
+    accentClass: 'border-l-amber-600',
+    badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  },
+  {
+    type: 'aws_kinesis',
+    label: 'AWS Kinesis Streams',
+    role: 'Real-time high-throughput partitioned event stream',
+    simpleAnalogy: 'Like a multi-lane AWS river carrying millions of telemetry, clickstream, and log records in parallel.',
+    purpose:
+      'Serverless AWS event streaming platform for collecting, buffering, and replaying high-volume real-time clickstreams, IoT, and CDC data.',
+    howItWorks:
+      'Splits streams into ordered shards; producers ingest continuously while Lambda, Flink, or Firehose consume shards in real time.',
+    whenToUse: [
+      'Real-time analytics, clickstream pipelines, fraud detection, and log aggregation on AWS',
+      'Ordered per-key streaming into Data Warehouses or S3 Data Lakes',
+    ],
+    connectsWith: ['AWS ECS / Fargate', 'Serverless Function (Lambda)', 'AWS File Bucket (S3)'],
+    scalingTip:
+      'Pick high-cardinality partition keys (like userId or deviceId) so no single Kinesis shard saturates at 1,000 writes/sec.',
+    examples: 'Amazon Kinesis Data Streams, Kinesis Data Firehose, MSK',
+    column: 3,
+    category: 'aws',
+    accentClass: 'border-l-purple-600',
+    badgeClass: 'bg-purple-500/10 text-purple-700 dark:text-purple-300',
+  },
+  {
+    type: 'aws_eventbridge',
+    label: 'AWS EventBridge',
+    role: 'Serverless content-based event router & bus',
+    simpleAnalogy: 'Like a smart postal sorting hub inspecting each event’s JSON envelope and routing it to matching targets.',
+    purpose:
+      'Decouples AWS microservices and SaaS webhooks by filtering JSON events with rules and routing cleanly to Lambda, SQS, or Step Functions.',
+    howItWorks:
+      'Producers publish domain events onto one Event Bus; rule patterns route matching events without producers knowing any downstream consumers.',
+    whenToUse: [
+      'Event-driven microservice choreography and SaaS webhook ingestion on AWS',
+      'Fan-out filtering where different services only care about specific event types',
+    ],
+    connectsWith: ['AWS ECS / Fargate', 'Serverless Function (Lambda)', 'AWS Step Functions'],
+    scalingTip:
+      'Enable Event Archive & Replay on critical domain buses so missed events can be reprocessed safely after bug fixes.',
+    examples: 'Amazon EventBridge Bus, EventBridge Pipes, Scheduler',
+    column: 3,
+    category: 'aws',
+    accentClass: 'border-l-pink-600',
+    badgeClass: 'bg-pink-500/10 text-pink-700 dark:text-pink-300',
+  },
+  {
+    type: 'aws_step_functions',
+    label: 'AWS Step Functions',
+    role: 'Visual serverless state machine & saga orchestrator',
+    simpleAnalogy: 'Like a durable flowchart engine guiding multi-step Lambda & ECS workflows with automatic retries and rollbacks.',
+    purpose:
+      'Coordinates multi-service workflows, parallel fan-out/map jobs, human approvals, and compensating transactions visually on AWS.',
+    howItWorks:
+      'Executes JSON/ASL state graphs across Lambda, ECS, SQS, and DynamoDB while checkpointing every state transition durably.',
+    whenToUse: [
+      'Multi-step order sagas, payment workflows, media transcoding, and ML pipelines',
+      'Eliminating brittle glue queues and manual retry boilerplate across Lambdas',
+    ],
+    connectsWith: ['AWS EventBridge', 'Serverless Function (Lambda)', 'AWS NoSQL (DynamoDB)'],
+    scalingTip:
+      'Use Express Workflows for high-volume sub-5-minute orchestration and Standard Workflows for long-running audit-exact sagas.',
+    examples: 'AWS Step Functions (Standard & Express Workflows)',
+    column: 3,
+    category: 'aws',
+    accentClass: 'border-l-fuchsia-600',
+    badgeClass: 'bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-300',
+  },
+
+  // Extra Core Distributed Systems Modules
+  {
+    type: 'rate_limiter',
+    label: 'Rate Limiter',
+    role: 'Protects APIs from traffic bursts & abuse (429)',
+    simpleAnalogy: 'Like a metered highway ramp letting steady cars merge while holding back sudden traffic floods.',
+    purpose:
+      'Enforces per-user, per-IP, or per-tenant Token Bucket / Sliding Window quotas before expensive compute or DB work starts.',
+    howItWorks:
+      'Checks atomic counters in Redis or gateway memory and immediately sheds excess requests with HTTP 429 Too Many Requests + Retry-After.',
+    whenToUse: [
+      'Preventing noisy-neighbor API abuse, credential stuffing, and LLM token exhaustion',
+      'Enforcing SaaS plan tiers (Free 60 req/min vs Enterprise 10,000 req/min)',
+    ],
+    connectsWith: ['API Gateway', 'Cache (Redis)', 'Backend Server (Service)'],
+    scalingTip:
+      'Use Lua atomic Sliding Window or Token Bucket scripts in Redis/ElastiCache to avoid race conditions across API nodes.',
+    examples: 'Redis Rate Limit, Envoy RateLimit, Upstash Ratelimit, Cloudflare Rules',
+    column: 1,
+    category: 'core',
+    accentClass: 'border-l-amber-500',
+    badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  },
+  {
+    type: 'cdc_connector',
+    label: 'CDC Connector (Debezium)',
+    role: 'Streams database WAL changes cleanly to events',
+    simpleAnalogy: 'Like an automatic camera filming every committed row change in your DB ledger and publishing it to Kafka.',
+    purpose:
+      'Captures committed inserts/updates/deletes directly from database Write-Ahead Logs (WAL) without dual-write inconsistencies.',
+    howItWorks:
+      'Reads Postgres logical replication or MySQL binlog events continuously and emits ordered event messages into Kafka or Kinesis.',
+    whenToUse: [
+      'Keeping Search indexes, Cache invalidations, and Data Warehouses strictly in sync with SQL DBs',
+      'Implementing the Transactional Outbox pattern safely with zero lost events',
+    ],
+    connectsWith: ['PostgreSQL (SQL DB)', 'Live Event Stream', 'Search Engine'],
+    scalingTip:
+      'Use an Outbox table with CDC so domain events only publish if the database transaction genuinely committed.',
+    examples: 'Debezium, Kafka Connect, AWS DMS, Maxwell’s Daemon',
+    column: 3,
+    category: 'core',
+    accentClass: 'border-l-emerald-600',
+    badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  },
+  {
+    type: 'distributed_lock',
+    label: 'Lock / Coordinator (etcd)',
+    role: 'Distributed locks, leases & leader election',
+    simpleAnalogy: 'Like a shared relay baton guaranteeing only one server edits a critical seat or cron job at once.',
+    purpose:
+      'Provides strongly consistent consensus, TTL leases, configuration watches, and distributed mutual exclusion across clusters.',
+    howItWorks:
+      'Uses Raft/Paxos consensus (etcd, ZooKeeper) or fenced Redis Redlock leases so split-brain workers never double-process tasks.',
+    whenToUse: [
+      'Preventing double-booking of inventory, double-billing, or duplicate cron runs across nodes',
+      'Electing a single active cluster leader cleanly during node failovers',
+    ],
+    connectsWith: ['Backend Server (Service)', 'Background Worker', 'PostgreSQL (SQL DB)'],
+    scalingTip:
+      'Always attach monotonically increasing fencing tokens from the lock service to downstream DB writes to stop stale GC-paused holders.',
+    examples: 'etcd, Apache ZooKeeper, Consul, Redis Redlock',
+    column: 3,
+    category: 'core',
+    accentClass: 'border-l-stone-600',
+    badgeClass: 'bg-stone-500/10 text-stone-700 dark:text-stone-300',
+  },
+  {
+    type: 'dlq',
+    label: 'Dead-Letter Queue (DLQ)',
+    role: 'Quarantines failed async messages for safe replay',
+    simpleAnalogy: 'Like an airport lost-and-found holding damaged parcels separately so the main conveyor belt keeps moving.',
+    purpose:
+      'Captures poisoned, malformed, or repeatedly failing queue jobs after N retries so main consumers never jam.',
+    howItWorks:
+      'Receives messages exceeding maxReceiveCount with error metadata, alerts engineers, and allows inspecting/re-driving fixed payloads.',
+    whenToUse: [
+      'Any production Queue or Event Stream handling payments, webhooks, or emails',
+      'Preventing one corrupt payload from crashing worker pods in an infinite retry loop',
+    ],
+    connectsWith: ['Message Queue', 'Background Worker', 'Monitoring & Logs'],
+    scalingTip:
+      'Wire an alert whenever DLQ depth > 0 and build a one-click redrive script back into the source queue once patched.',
+    examples: 'SQS Dead-Letter Queue, Kafka Dead-Letter Topic, BullMQ Failed Set',
+    column: 4,
+    category: 'core',
+    accentClass: 'border-l-red-600',
+    badgeClass: 'bg-red-500/10 text-red-700 dark:text-red-300',
+  },
+  {
+    type: 'etl_pipeline',
+    label: 'Batch / Stream ETL',
+    role: 'Transforms & loads events into warehouses & lakes',
+    simpleAnalogy: 'Like a clean refinery filtering, enriching, and compressing raw logs into tidy analytical tables.',
+    purpose:
+      'Cleans, deduplicates, joins, and compacts streaming or micro-batch operational data before loading into Warehouses or S3 Parquet.',
+    howItWorks:
+      'Consumes streams/CDC events in Spark/Flink/dbt stages, normalizes schemas, and writes partitioned Parquet/Iceberg tables.',
+    whenToUse: [
+      'Turning raw clickstream/order logs into daily business metrics and ML training datasets',
+      'Enforcing schema contracts and GDPR PII redaction before analytics storage',
+    ],
+    connectsWith: ['Live Event Stream', 'Data Warehouse (OLAP)', 'File Storage (S3)'],
+    scalingTip:
+      'Compact small JSON stream files into ~128MB–512MB columnar Parquet blocks to make warehouse queries 10× faster.',
+    examples: 'Apache Flink, Spark Streaming, dbt, AWS Glue',
+    column: 4,
+    category: 'core',
+    accentClass: 'border-l-cyan-600',
+    badgeClass: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
+  },
 
   // Containers & DevOps
   {
@@ -1217,6 +1527,358 @@ export const MODULE_DEFINITIONS: ModuleDefinition[] = [
     accentClass: 'border-l-emerald-500',
     badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
   },
+  {
+    type: 'aws_eks',
+    label: 'AWS EKS (Managed K8s)',
+    role: 'Managed Kubernetes cluster & worker nodes on AWS',
+    simpleAnalogy: 'Like letting AWS run the air-traffic control tower while your pods land cleanly across Availability Zones.',
+    purpose:
+      'Amazon’s managed Kubernetes control plane running containerized microservices across EC2 Node Groups or serverless Fargate profiles.',
+    howItWorks:
+      'Schedules Kubernetes Deployments across Multi-AZ VPC subnets with IAM Roles for Service Accounts (IRSA) and Karpenter autoscaling.',
+    whenToUse: [
+      'Large multi-team Kubernetes workloads deeply integrated with AWS ALB, RDS, and IAM',
+      'Running portable Helm charts, service meshes, and stateful operators on AWS',
+    ],
+    connectsWith: ['AWS Load Balancer (ALB)', 'AWS Private Network (VPC)', 'AWS SQL Database (RDS)'],
+    scalingTip:
+      'Use Karpenter instead of fixed node groups so right-sized Spot and On-Demand EC2 nodes spin up in under 45 seconds.',
+    examples: 'Amazon EKS, EKS Auto Mode, AWS Karpenter',
+    column: 2,
+    category: 'aws',
+    accentClass: 'border-l-blue-600',
+    badgeClass: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
+  },
+  {
+    type: 'aws_redshift',
+    label: 'AWS Redshift (OLAP)',
+    role: 'Petabyte-scale columnar AWS data warehouse',
+    simpleAnalogy: 'Like an ultra-wide AWS supercomputer vault built purely for crunching billions of analytics rows.',
+    purpose:
+      'Massively parallel columnar data warehouse running fast BI dashboards, revenue reports, and S3 data lake queries via Redshift Spectrum.',
+    howItWorks:
+      'Ingests compacted event batches from Kinesis Firehose, S3, or Glue and scans only requested columns across distributed compute slices.',
+    whenToUse: [
+      'Company-wide SQL analytics, cohort reporting, and executive dashboards on AWS',
+      'Joining historical operational tables directly against S3 Parquet data lakes',
+    ],
+    connectsWith: ['AWS Kinesis Streams', 'AWS File Bucket (S3)', 'Batch / Stream ETL'],
+    scalingTip:
+      'Batch writes via COPY from S3 rather than row-by-row INSERT statements so Redshift keeps peak query speed.',
+    examples: 'Amazon Redshift Serverless, Redshift RA3, Redshift Spectrum',
+    column: 4,
+    category: 'aws',
+    accentClass: 'border-l-indigo-600',
+    badgeClass: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+  },
+  {
+    type: 'aws_secrets_manager',
+    label: 'AWS Secrets Manager / KMS',
+    role: 'Managed secret rotation & KMS encryption keys',
+    simpleAnalogy: 'Like an automated bank vault on AWS that rotates your database passwords cleanly on schedule.',
+    purpose:
+      'Stores DB credentials, OAuth client secrets, and KMS cryptographic keys with automatic rotation and fine-grained IAM access logs.',
+    howItWorks:
+      'ECS, Lambda, and EKS fetch short-lived secrets over IAM-authenticated TLS calls without baking passwords into env files or images.',
+    whenToUse: [
+      'Securing RDS passwords, Stripe/OpenRouter API keys, and envelope encryption on AWS',
+      'Compliance workflows requiring automatic 30/90-day credential rotation',
+    ],
+    connectsWith: ['AWS ECS / Fargate', 'Serverless Function (Lambda)', 'AWS SQL Database (RDS)'],
+    scalingTip:
+      'Cache retrieved secrets inside Lambda/ECS RAM with a 5-minute TTL to avoid per-request Secrets Manager API calls.',
+    examples: 'AWS Secrets Manager, AWS KMS, SSM Parameter Store',
+    column: 5,
+    category: 'aws',
+    accentClass: 'border-l-amber-600',
+    badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  },
+  {
+    type: 'aws_waf',
+    label: 'AWS WAF & Shield',
+    role: 'Managed L7 firewall blocking bots, SQLi & DDoS',
+    simpleAnalogy: 'Like an automated AWS bouncer stopping malicious bots and injection attacks right at CloudFront’s gate.',
+    purpose:
+      'Inspects HTTP/S requests at CloudFront or ALB using managed rule groups, IP reputation lists, geo-blocking, and rate-based rules.',
+    howItWorks:
+      'Evaluates incoming request signatures and burst rates before traffic ever wakes up API Gateway, Lambda, or ECS.',
+    whenToUse: [
+      'Protecting public AWS APIs and storefronts against credential stuffing, DDoS, and OWASP Top-10 exploits',
+      'Blocking abusive scrapers before they drain downstream compute/LLM quotas',
+    ],
+    connectsWith: ['AWS Global CDN (CloudFront)', 'AWS API Gateway', 'AWS Load Balancer (ALB)'],
+    scalingTip:
+      'Attach WAF directly at CloudFront edge rather than only at origin ALBs so malicious floods drop before entering your VPC.',
+    examples: 'AWS WAF, AWS Shield Advanced, AWS Firewall Manager',
+    column: 1,
+    category: 'aws',
+    accentClass: 'border-l-red-600',
+    badgeClass: 'bg-red-500/10 text-red-700 dark:text-red-300',
+  },
+  {
+    type: 'aws_cloudwatch',
+    label: 'AWS CloudWatch / X-Ray',
+    role: 'Central AWS metrics, alarms, logs & trace maps',
+    simpleAnalogy: 'Like an AWS flight cockpit combining live engine gauges, error alerts, and request trace timelines.',
+    purpose:
+      'Collects Lambda, ECS, ALB, and RDS metrics, centralizes structured logs, and visualizes distributed X-Ray latency traces.',
+    howItWorks:
+      'Streams telemetry from AWS services into CloudWatch Logs & Metrics, triggering SNS/PagerDuty alarms or Auto Scaling policies.',
+    whenToUse: [
+      'Tracking p95/p99 latency, 5xx spikes, and SQS queue age across AWS workloads',
+      'Tracing slow downstream hops with X-Ray service maps',
+    ],
+    connectsWith: ['AWS ECS / Fargate', 'Serverless Function (Lambda)', 'AWS Message Queue (SQS/SNS)'],
+    scalingTip:
+      'Use CloudWatch Embedded Metric Format (EMF) in JSON logs instead of synchronous PutMetricData calls to avoid latency overhead.',
+    examples: 'Amazon CloudWatch, AWS X-Ray, CloudWatch Synthetics',
+    column: 5,
+    category: 'aws',
+    accentClass: 'border-l-rose-600',
+    badgeClass: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
+  },
+  {
+    type: 'kafka_broker',
+    label: 'Apache Kafka Cluster',
+    role: 'Distributed partitioned pub-sub event commit log',
+    simpleAnalogy: 'Like a multi-track high-speed freight railway storing every event permanently in order for multiple teams.',
+    purpose:
+      'High-throughput distributed event log powering real-time microservices, CDC pipelines, stream processing, and replayable event sourcing.',
+    howItWorks:
+      'Appends records cleanly to partitioned topic logs across brokers; independent Consumer Groups track their own read offsets at scale.',
+    whenToUse: [
+      'Decoupling high-volume services (>50k events/s) with strict partition key ordering',
+      'Sharing one event stream simultaneously across Search, Analytics, Fraud, and Billing',
+    ],
+    connectsWith: ['Backend Server (Service)', 'CDC Connector (Debezium)', 'Batch / Stream ETL'],
+    scalingTip:
+      'Pre-size topic partitions generously (e.g. 12–32) because consumer group parallelism cannot exceed partition count.',
+    examples: 'Apache Kafka, Confluent Cloud, Redpanda, Amazon MSK',
+    column: 3,
+    category: 'core',
+    accentClass: 'border-l-slate-700',
+    badgeClass: 'bg-slate-500/10 text-slate-700 dark:text-slate-300',
+  },
+  {
+    type: 'rabbitmq_broker',
+    label: 'RabbitMQ (AMQP Broker)',
+    role: 'Smart routing-key queue & priority job broker',
+    simpleAnalogy: 'Like a precision mail sorting office using topic rules and priority chutes for critical background jobs.',
+    purpose:
+      'Mature AMQP/MQTT message broker supporting complex topic/fanout/header exchanges, per-message TTL, and native priority queues.',
+    howItWorks:
+      'Publishers send to Exchanges; binding rules route messages into durable Quorum Queues acknowledged explicitly by workers.',
+    whenToUse: [
+      'Complex task routing, priority lanes, delayed retries, and RPC work queues',
+      'Microservices needing fine-grained per-message acknowledgments rather than log replay',
+    ],
+    connectsWith: ['Backend Server (Service)', 'Background Worker', 'Dead-Letter Queue (DLQ)'],
+    scalingTip:
+      'Use Quorum Queues instead of Classic Mirrored Queues for Raft-backed durability and cap prefetch counts per worker.',
+    examples: 'RabbitMQ Quorum Queues, CloudAMQP, LavinMQ',
+    column: 3,
+    category: 'core',
+    accentClass: 'border-l-orange-600',
+    badgeClass: 'bg-orange-500/10 text-orange-700 dark:text-orange-300',
+  },
+  {
+    type: 'grpc_gateway',
+    label: 'gRPC / Protobuf Mesh',
+    role: 'Ultra-fast binary HTTP/2 RPC & streaming',
+    simpleAnalogy: 'Like switching from bulky paper letters to compressed binary telegraphs between internal microservices.',
+    purpose:
+      'Provides strongly typed Protobuf service contracts, HTTP/2 multiplexed streams, and low-CPU binary serialization between internal tiers.',
+    howItWorks:
+      'Reuses single persistent HTTP/2 connections with bidirectional streaming and Protobuf codegen across Go, Rust, Java, and Node.',
+    whenToUse: [
+      'Latency-sensitive internal service-to-service communication under high RPS',
+      'Bidirectional streaming between edge gateways, ML inference, and core APIs',
+    ],
+    connectsWith: ['API Gateway', 'Backend Server (Service)', 'Internal Traffic Guard (Mesh)'],
+    scalingTip:
+      'Remember standard L4 connection-level load balancers pin HTTP/2 streams—use Envoy/ALB L7 gRPC balancing or client-side LB.',
+    examples: 'gRPC, Envoy gRPC-Web, ConnectRPC, Buf',
+    column: 2,
+    category: 'core',
+    accentClass: 'border-l-cyan-600',
+    badgeClass: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
+  },
+  {
+    type: 'circuit_breaker',
+    label: 'Circuit Breaker Proxy',
+    role: 'Trips fast on degraded downstreams to halt cascades',
+    simpleAnalogy: 'Like a home electrical breaker cutting off one overloaded wire instantly so the whole building stays lit.',
+    purpose:
+      'Monitors upstream error rates and tail timeouts, opening the circuit cleanly to return fallbacks instead of queuing threads to death.',
+    howItWorks:
+      'Tracks sliding-window error % -> flips Open -> serves cached/degraded fallback -> probes periodically in Half-Open recovery state.',
+    whenToUse: [
+      'Calling flaky third-party payment, shipping, or LLM APIs synchronously',
+      'Preventing slow database queries from exhausting every upstream API thread pool',
+    ],
+    connectsWith: ['Backend Server (Service)', 'Payment Processor', 'LLM / AI Gateway'],
+    scalingTip:
+      'Pair Circuit Breakers with bounded retries + jittered exponential backoff so recovering services aren’t crushed by thundering herds.',
+    examples: 'Resilience4j, Envoy Outlier Detection, Polly, Istio',
+    column: 2,
+    category: 'core',
+    accentClass: 'border-l-emerald-600',
+    badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  },
+  {
+    type: 'cdn_edge_worker',
+    label: 'Edge Compute (Workers)',
+    role: 'Runs serverless JS/Wasm logic at 300+ global POPs',
+    simpleAnalogy: 'Like placing a mini smart server in every neighborhood city instead of flying every request to one HQ.',
+    purpose:
+      'Executes sub-5ms auth checks, feature-flag routing, bot filtering, and HTML personalization right at global CDN edge nodes.',
+    howItWorks:
+      'Spawns zero-cold-start V8/Wasm isolates close to the user, reading edge KV stores or forwarding clean requests to origin.',
+    whenToUse: [
+      'Low-latency A/B testing, geo-redirects, JWT verification, and edge SSR',
+      'Absorbing read-heavy metadata traffic globally without hitting central servers',
+    ],
+    connectsWith: ['User App (Client)', 'CDN / Edge Network', 'API Gateway'],
+    scalingTip:
+      'Keep edge worker bundles lightweight and avoid multiple sequential origin round-trips from inside the edge.',
+    examples: 'Cloudflare Workers, Fastly Compute, Vercel Edge, Lambda@Edge',
+    column: 0,
+    category: 'core',
+    accentClass: 'border-l-amber-500',
+    badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  },
+  {
+    type: 'blob_cdn_origin',
+    label: 'Media Transcoder (FFmpeg)',
+    role: 'Async video, audio & image optimization workers',
+    simpleAnalogy: 'Like a specialized studio turning raw 4K camera uploads into smooth adaptive streaming chunks.',
+    purpose:
+      'Processes heavy image resizing, PDF rendering, and multi-bitrate HLS/DASH video transcoding asynchronously off Object Storage.',
+    howItWorks:
+      'Triggered by S3/Queue events -> downloads raw media -> transcodes chunks/thumbnails on spot GPU/CPU nodes -> writes back to S3 + CDN.',
+    whenToUse: [
+      'Video platforms, social feeds, podcast hosts, and document preview pipelines',
+      'Offloading CPU/GPU-heavy media processing completely away from API servers',
+    ],
+    connectsWith: ['Message Queue', 'File & Media Storage', 'CDN / Edge Network'],
+    scalingTip:
+      'Split large videos into independent 10-second GOP segments and transcode segments in parallel across Spot workers.',
+    examples: 'FFmpeg Workers, AWS MediaConvert, Mux, Cloudflare Stream',
+    column: 3,
+    category: 'core',
+    accentClass: 'border-l-purple-600',
+    badgeClass: 'bg-purple-500/10 text-purple-700 dark:text-purple-300',
+  },
+  {
+    type: 'prometheus_grafana',
+    label: 'Prometheus & Grafana',
+    role: 'Time-series metrics scraping & live SLO dashboards',
+    simpleAnalogy: 'Like an ICU heart monitor plotting RPS, memory pressure, error rates, and p99 graphs in real time.',
+    purpose:
+      'Scrapes /metrics endpoints from services, caches, and Kubernetes nodes, evaluating PromQL alerts and rendering Grafana dashboards.',
+    howItWorks:
+      'Pulls numeric counters/histograms on 15s intervals, stores compressed TSDB blocks, and dispatches alerts via Alertmanager.',
+    whenToUse: [
+      'Monitoring RED metrics (Rate, Errors, Duration) and saturation across microservices',
+      'Tracking SLA/SLO error budgets and triggering autoscaling/pager alerts',
+    ],
+    connectsWith: ['Container Manager (Kubernetes)', 'Backend Server (Service)', 'PostgreSQL (SQL DB)'],
+    scalingTip:
+      'Never put high-cardinality unbounded IDs (like userId or requestId) inside Prometheus metric labels or TSDB RAM explodes.',
+    examples: 'Prometheus, Grafana, VictoriaMetrics, Datadog',
+    column: 5,
+    category: 'devops',
+    accentClass: 'border-l-orange-500',
+    badgeClass: 'bg-orange-500/10 text-orange-700 dark:text-orange-300',
+  },
+  {
+    type: 'opentelemetry_collector',
+    label: 'Tracing (OpenTelemetry)',
+    role: 'Distributed trace spans & telemetry pipeline',
+    simpleAnalogy: 'Like putting a GPS tracker on a single request so you see the exact millisecond spent inside every microservice.',
+    purpose:
+      'Receives OTLP traces, metrics, and logs from every tier, applies tail-sampling & PII scrubbing, and exports cleanly to tracing UIs.',
+    howItWorks:
+      'Services propagate W3C traceparent headers across HTTP, gRPC, and Kafka; spans assemble into end-to-end flamegraphs.',
+    whenToUse: [
+      'Pinpointing which microservice, cache miss, or SQL query caused a p99 latency spike',
+      'Standardizing observability vendor-agnostically across Node, Go, Python, and Java',
+    ],
+    connectsWith: ['API Gateway', 'Backend Server (Service)', 'Prometheus & Grafana'],
+    scalingTip:
+      'Use head-sampling (1–5%) at high RPS plus tail-sampling at the Collector to capture 100% of slow (>500ms) and errored traces.',
+    examples: 'OpenTelemetry Collector, Jaeger, Grafana Tempo, Honeycomb',
+    column: 5,
+    category: 'devops',
+    accentClass: 'border-l-sky-500',
+    badgeClass: 'bg-sky-500/10 text-sky-700 dark:text-sky-300',
+  },
+  {
+    type: 'nginx_ingress',
+    label: 'Ingress Controller (NGINX)',
+    role: 'Kubernetes cluster edge router & TLS cert manager',
+    simpleAnalogy: 'Like the main reception gate outside a Kubernetes harbor routing domain paths safely to internal services.',
+    purpose:
+      'Watches Kubernetes Ingress/Gateway API rules to terminate TLS (cert-manager) and route external traffic onto cluster pods.',
+    howItWorks:
+      'Continuously reloads Envoy/NGINX upstream tables as pods scale up or down, handling sticky sessions, WebSockets, and canary splits.',
+    whenToUse: [
+      'Routing multiple domains and paths cleanly into a Kubernetes or EKS cluster',
+      'Managing automatic Let’s Encrypt TLS certificates and HTTP->HTTPS redirects',
+    ],
+    connectsWith: ['Load Balancer', 'Container Manager (Kubernetes)', 'Internal Traffic Guard (Mesh)'],
+    scalingTip:
+      'Pair Ingress with PodDisruptionBudgets and graceful preStop hooks so zero in-flight requests drop during pod rollouts.',
+    examples: 'NGINX Ingress, Traefik, Envoy Gateway, Kong Ingress',
+    column: 1,
+    category: 'devops',
+    accentClass: 'border-l-emerald-600',
+    badgeClass: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  },
+  {
+    type: 'llm_gateway',
+    label: 'LLM / AI Gateway',
+    role: 'Routes AI prompts, token quotas & semantic cache',
+    simpleAnalogy: 'Like an intelligent air-traffic controller balancing OpenRouter, Claude, and GPT models with cost caps and caching.',
+    purpose:
+      'Centralizes multi-provider LLM API calls with automatic model fallbacks, semantic prompt caching, PII guardrails, and per-tenant token budgets.',
+    howItWorks:
+      'Checks prompt cache -> enforces token rate limits -> routes to primary/fallback LLM provider -> streams tokens and logs cost metrics.',
+    whenToUse: [
+      'Production AI apps needing automatic fallback if one model provider rate-limits or goes down',
+      'Cutting AI inference bills and latency via semantic prompt caching and model routing',
+    ],
+    connectsWith: ['Backend Server (Service)', 'AI Assistant (LLM Agent)', 'Cache (Redis)'],
+    scalingTip:
+      'Route simple classification/JSON tasks to small fast models and reserve heavy frontier models only for complex reasoning.',
+    examples: 'OpenRouter, LiteLLM Proxy, Cloudflare AI Gateway, Portkey',
+    column: 2,
+    category: 'automation',
+    accentClass: 'border-l-violet-600',
+    badgeClass: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+  },
+  {
+    type: 'rag_indexer',
+    label: 'RAG Ingestion Pipeline',
+    role: 'Chunks docs, computes embeddings & syncs Vector DB',
+    simpleAnalogy: 'Like a smart librarian slicing thick PDFs into indexed cards so AI agents find exact citations instantly.',
+    purpose:
+      'Asynchronous pipeline parsing PDFs, Notion, Slack, and HTML into overlapping text chunks, generating embeddings, and upserting to Vector DBs.',
+    howItWorks:
+      'Triggered by file upload or webhook -> extracts clean markdown -> chunks with overlap -> calls embedding model -> upserts vectors + metadata.',
+    whenToUse: [
+      'Building accurate enterprise search and AI copilots grounded in private company documents',
+      'Keeping embeddings synchronized automatically whenever source documents update',
+    ],
+    connectsWith: ['File & Media Storage', 'AI Memory DB', 'AI Assistant (LLM Agent)'],
+    scalingTip:
+      'Preserve document permissions (ACLs) inside vector metadata so RAG queries filter unauthorized chunks at search time.',
+    examples: 'LlamaIndex Ingestion, Unstructured, LangChain Indexing, Airbyte',
+    column: 3,
+    category: 'automation',
+    accentClass: 'border-l-teal-600',
+    badgeClass: 'bg-teal-500/10 text-teal-700 dark:text-teal-300',
+  },
 ]
 
 export const MODULE_MAP: Record<ModuleType, ModuleDefinition> = Object.fromEntries(
@@ -1250,7 +1912,6 @@ const TYPE_ALIASES: Record<string, ModuleType> = {
   mobile: 'client',
   frontend: 'client',
   dns: 'dns',
-  route53: 'dns',
   geodns: 'dns',
   cdn: 'cdn',
   firewall: 'firewall',
@@ -1271,7 +1932,6 @@ const TYPE_ALIASES: Record<string, ModuleType> = {
   gateway: 'api_gateway',
   auth: 'auth',
   authentication: 'auth',
-  cognito: 'auth',
   service: 'service',
   server: 'service',
   api: 'service',
@@ -1285,13 +1945,11 @@ const TYPE_ALIASES: Record<string, ModuleType> = {
   consumer: 'worker',
   cache: 'cache',
   redis: 'cache',
-  elasticache: 'cache',
   queue: 'queue',
   'message queue': 'queue',
   event_stream: 'event_stream',
   'event stream': 'event_stream',
-  kafka: 'event_stream',
-  kinesis: 'event_stream',
+  kafka: 'kafka_broker',
   redpanda: 'event_stream',
   stream: 'event_stream',
   search: 'search',
@@ -1330,7 +1988,7 @@ const TYPE_ALIASES: Record<string, ModuleType> = {
   monitoring: 'monitoring',
   observability: 'monitoring',
   metrics: 'monitoring',
-  cloudwatch: 'monitoring',
+  cloudwatch: 'aws_cloudwatch',
 
   // AWS aliases
   aws_lambda: 'aws_lambda',
@@ -1351,19 +2009,95 @@ const TYPE_ALIASES: Record<string, ModuleType> = {
   aws_sqs_sns: 'aws_sqs_sns',
   sqs: 'aws_sqs_sns',
   sns: 'aws_sqs_sns',
-  eventbridge: 'aws_sqs_sns',
+  aws_api_gateway: 'aws_api_gateway',
+  apigw: 'aws_api_gateway',
+  aws_alb: 'aws_alb',
+  alb: 'aws_alb',
+  elb: 'aws_alb',
+  aws_ecs: 'aws_ecs',
+  ecs: 'aws_ecs',
+  fargate: 'aws_ecs',
+  aws_elasticache: 'aws_elasticache',
+  elasticache: 'aws_elasticache',
+  aws_route53: 'aws_route53',
+  route53: 'aws_route53',
+  aws_cognito: 'aws_cognito',
+  cognito: 'aws_cognito',
+  iam: 'aws_cognito',
+  aws_kinesis: 'aws_kinesis',
+  kinesis: 'aws_kinesis',
+  firehose: 'aws_kinesis',
+  aws_eventbridge: 'aws_eventbridge',
+  eventbridge: 'aws_eventbridge',
+  aws_step_functions: 'aws_step_functions',
+  step_functions: 'aws_step_functions',
+  sfn: 'aws_step_functions',
   aws_cloudfront: 'aws_cloudfront',
   cloudfront: 'aws_cloudfront',
   aws_vpc: 'aws_vpc',
   vpc: 'aws_vpc',
+  aws_eks: 'aws_eks',
+  aws_redshift: 'aws_redshift',
+  redshift: 'aws_redshift',
+  aws_secrets_manager: 'aws_secrets_manager',
+  secrets_manager: 'aws_secrets_manager',
+  aws_waf: 'aws_waf',
+  aws_cloudwatch: 'aws_cloudwatch',
+  xray: 'aws_cloudwatch',
+  kafka_broker: 'kafka_broker',
+  rabbitmq_broker: 'rabbitmq_broker',
+  rabbitmq: 'rabbitmq_broker',
+  amqp: 'rabbitmq_broker',
+  grpc_gateway: 'grpc_gateway',
+  grpc: 'grpc_gateway',
+  protobuf: 'grpc_gateway',
+  circuit_breaker: 'circuit_breaker',
+  resilience4j: 'circuit_breaker',
+  cdn_edge_worker: 'cdn_edge_worker',
+  edge_worker: 'cdn_edge_worker',
+  workers: 'cdn_edge_worker',
+  blob_cdn_origin: 'blob_cdn_origin',
+  ffmpeg: 'blob_cdn_origin',
+  transcoder: 'blob_cdn_origin',
+  prometheus_grafana: 'prometheus_grafana',
+  prometheus: 'prometheus_grafana',
+  grafana: 'prometheus_grafana',
+  opentelemetry_collector: 'opentelemetry_collector',
+  otel: 'opentelemetry_collector',
+  jaeger: 'opentelemetry_collector',
+  nginx_ingress: 'nginx_ingress',
+  ingress: 'nginx_ingress',
+  traefik: 'nginx_ingress',
+  llm_gateway: 'llm_gateway',
+  ai_gateway: 'llm_gateway',
+  openrouter: 'llm_gateway',
+  litellm: 'llm_gateway',
+  rag_indexer: 'rag_indexer',
+  rag: 'rag_indexer',
+  embeddings: 'rag_indexer',
+  rate_limiter: 'rate_limiter',
+  ratelimiter: 'rate_limiter',
+  throttler: 'rate_limiter',
+  cdc_connector: 'cdc_connector',
+  cdc: 'cdc_connector',
+  debezium: 'cdc_connector',
+  distributed_lock: 'distributed_lock',
+  etcd: 'distributed_lock',
+  zookeeper: 'distributed_lock',
+  redlock: 'distributed_lock',
+  dlq: 'dlq',
+  dead_letter_queue: 'dlq',
+  etl_pipeline: 'etl_pipeline',
+  flink: 'etl_pipeline',
+  spark: 'etl_pipeline',
+  glue: 'etl_pipeline',
 
   // Containers & DevOps
   docker: 'docker',
   container: 'docker',
-  ecs: 'docker',
   kubernetes: 'kubernetes',
   k8s: 'kubernetes',
-  eks: 'kubernetes',
+  eks: 'aws_eks',
   terraform: 'terraform',
   iac: 'terraform',
   cicd: 'cicd',
@@ -1380,7 +2114,6 @@ const TYPE_ALIASES: Record<string, ModuleType> = {
   pipedream: 'zapier_make',
   temporal_workflow: 'temporal_workflow',
   temporal: 'temporal_workflow',
-  step_functions: 'temporal_workflow',
   inngest: 'temporal_workflow',
   saga: 'temporal_workflow',
   airflow_etl: 'airflow_etl',

@@ -15,6 +15,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  SquareDashed,
   Zap,
 } from 'lucide-react'
 import { IsometricNodeGraphic } from '@/features/canvas/components/IsometricNodeGraphic'
@@ -29,12 +30,13 @@ import {
   samplePolylineAt,
   type LabelRect,
 } from '@/features/canvas/lib/labelLayout'
-import { computeGroupBox } from '@/features/canvas/lib/layout'
+import { computeGroupBox, NODE_HEIGHT, NODE_WIDTH } from '@/features/canvas/lib/layout'
+import { summarizeNodeConfig } from '@/features/catalog/lib/componentConfig'
 import { GROUP_COLOR_META } from '@/features/catalog/lib/modules'
 import { computeIsometricRoutes, type Point2D } from '@/features/canvas/lib/routing'
 import type { PacketKind, SimulationReport } from '@/features/simulation/lib/simulator'
 import { cn } from 'cn'
-import type { DesignEdge, DesignGroup, DesignNode, ModuleType, Selection } from '@/types/design'
+import type { DesignEdge, DesignGroup, DesignNode, GroupBounds, ModuleType, Selection } from '@/types/design'
 
 interface CanvasIsometricProps {
   nodes: DesignNode[]
@@ -46,6 +48,10 @@ interface CanvasIsometricProps {
   onToggleMultiSelect: (nodeId: string) => void
   onClearMultiSelect: () => void
   onCreateGroupFromSelection: () => void
+  isAreaDrawMode: boolean
+  onToggleAreaDrawMode: (next?: boolean) => void
+  onCreateGroupFromArea: (bounds: GroupBounds) => void
+  onUpdateGroup: (id: string, patch: Partial<DesignGroup>) => void
   onMoveNode: (id: string, x: number, y: number) => void
   onMoveGroup: (groupId: string, dx: number, dy: number) => void
   onDropNewNode: (type: ModuleType, x: number, y: number) => void
@@ -107,6 +113,23 @@ interface GroupDragState {
   lastClientY: number
 }
 
+interface AreaDrawState {
+  startX: number
+  startY: number
+  currentX: number
+  currentY: number
+}
+
+interface GroupResizeState {
+  groupId: string
+  startClientX: number
+  startClientY: number
+  left: number
+  top: number
+  startWidth: number
+  startHeight: number
+}
+
 const ISO_ORIGIN_X = 190
 const ISO_ORIGIN_Y = 140
 const ISO_SCALE_X = 1.02
@@ -126,6 +149,20 @@ function screenCenterToNodeCoords(cx: number, cy: number): { x: number; y: numbe
   return {
     x: Math.round((cx - ISO_ORIGIN_X) / ISO_SCALE_X),
     y: Math.round((cy - ISO_ORIGIN_Y) / ISO_SCALE_Y),
+  }
+}
+
+function screenRectToCanonicalBounds(
+  screenLeft: number,
+  screenTop: number,
+  screenWidth: number,
+  screenHeight: number,
+): GroupBounds {
+  return {
+    x: Math.round((screenLeft - ISO_ORIGIN_X) / ISO_SCALE_X + NODE_WIDTH / 2),
+    y: Math.round((screenTop - ISO_ORIGIN_Y) / ISO_SCALE_Y + NODE_HEIGHT / 2),
+    width: Math.max(160, Math.round(screenWidth / ISO_SCALE_X)),
+    height: Math.max(100, Math.round(screenHeight / ISO_SCALE_Y)),
   }
 }
 
@@ -203,6 +240,10 @@ export function CanvasIsometric({
   onToggleMultiSelect,
   onClearMultiSelect,
   onCreateGroupFromSelection,
+  isAreaDrawMode,
+  onToggleAreaDrawMode,
+  onCreateGroupFromArea,
+  onUpdateGroup,
   onMoveNode,
   onMoveGroup,
   onDropNewNode,
@@ -232,6 +273,8 @@ export function CanvasIsometric({
   const [panState, setPanState] = useState<PanState | null>(null)
   const [dragState, setDragState] = useState<DragState | null>(null)
   const [groupDragState, setGroupDragState] = useState<GroupDragState | null>(null)
+  const [groupResizeState, setGroupResizeState] = useState<GroupResizeState | null>(null)
+  const [areaDrawState, setAreaDrawState] = useState<AreaDrawState | null>(null)
   const [edgeDragState, setEdgeDragState] = useState<EdgeDragState | null>(null)
   const [connectState, setConnectState] = useState<ConnectState | null>(null)
   const [hoverTargetId, setHoverTargetId] = useState<string | null>(null)
@@ -815,6 +858,18 @@ export function CanvasIsometric({
             <Button
               type="button"
               size="xs"
+              variant={isAreaDrawMode ? 'default' : 'ghost'}
+              onClick={() => onToggleAreaDrawMode()}
+              className="h-7 gap-1 rounded-lg px-2 text-[11px]"
+              title="Draw a group zone area anywhere on the board (G or Shift+Drag)"
+            >
+              <SquareDashed className="size-3.5" />
+              <span className="hidden sm:inline">Area</span>
+            </Button>
+
+            <Button
+              type="button"
+              size="xs"
               variant="ghost"
               onClick={onAutoLayout}
               disabled={nodes.length === 0}
@@ -867,7 +922,11 @@ export function CanvasIsometric({
         ref={viewportRef}
         className={cn(
           'relative flex-1 overflow-hidden select-none touch-none transition-shadow',
-          panState ? 'cursor-grabbing' : 'cursor-grab',
+          isAreaDrawMode || areaDrawState
+            ? 'cursor-crosshair'
+            : panState
+              ? 'cursor-grabbing'
+              : 'cursor-grab',
           isDragOver && 'ring-2 ring-inset ring-primary',
         )}
         onContextMenu={(e) => {
@@ -884,6 +943,16 @@ export function CanvasIsometric({
         onPointerDown={(e) => {
           if (e.button !== 0 && e.button !== 1) return
           e.currentTarget.setPointerCapture(e.pointerId)
+          if (e.button === 0 && (isAreaDrawMode || e.shiftKey)) {
+            const pt = toStageCoords(e.clientX, e.clientY)
+            setAreaDrawState({
+              startX: pt.x,
+              startY: pt.y,
+              currentX: pt.x,
+              currentY: pt.y,
+            })
+            return
+          }
           setPanState({
             startPointerX: e.clientX,
             startPointerY: e.clientY,
@@ -893,6 +962,13 @@ export function CanvasIsometric({
           })
         }}
         onPointerMove={(e) => {
+          if (areaDrawState) {
+            const pt = toStageCoords(e.clientX, e.clientY)
+            setAreaDrawState((prev) =>
+              prev ? { ...prev, currentX: pt.x, currentY: pt.y } : null,
+            )
+            return
+          }
           if (!panState) return
           const dx = e.clientX - panState.startPointerX
           const dy = e.clientY - panState.startPointerY
@@ -902,6 +978,26 @@ export function CanvasIsometric({
           )
         }}
         onPointerUp={(e) => {
+          if (areaDrawState) {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId)
+            }
+            const left = Math.min(areaDrawState.startX, areaDrawState.currentX)
+            const top = Math.min(areaDrawState.startY, areaDrawState.currentY)
+            const width = Math.abs(areaDrawState.currentX - areaDrawState.startX)
+            const height = Math.abs(areaDrawState.currentY - areaDrawState.startY)
+            setAreaDrawState(null)
+            if (width >= 24 && height >= 24) {
+              onCreateGroupFromArea(screenRectToCanonicalBounds(left, top, width, height))
+              if (isAreaDrawMode) onToggleAreaDrawMode(false)
+            } else if (isAreaDrawMode) {
+              onCreateGroupFromArea(
+                screenRectToCanonicalBounds(left - 140, top - 90, 280, 180),
+              )
+              onToggleAreaDrawMode(false)
+            }
+            return
+          }
           if (!panState) return
           if (e.currentTarget.hasPointerCapture(e.pointerId)) {
             e.currentTarget.releasePointerCapture(e.pointerId)
@@ -1020,6 +1116,16 @@ export function CanvasIsometric({
                 return { minX: cx, minY: cy, maxX: cx, maxY: cy }
               },
               { left: 112, top: 82, right: 112, bottom: 76 },
+              (b) => {
+                const minX = ISO_ORIGIN_X + (b.x - NODE_WIDTH / 2) * ISO_SCALE_X
+                const minY = ISO_ORIGIN_Y + (b.y - NODE_HEIGHT / 2) * ISO_SCALE_Y
+                return {
+                  minX,
+                  minY,
+                  maxX: minX + b.width * ISO_SCALE_X,
+                  maxY: minY + b.height * ISO_SCALE_Y,
+                }
+              },
             )
             if (!box) return null
             const theme = GROUP_COLOR_META[group.color]
@@ -1036,7 +1142,7 @@ export function CanvasIsometric({
                   backgroundColor: isDark ? theme.darkFillRgba : theme.fillRgba,
                 }}
                 className={cn(
-                  'pointer-events-none absolute rounded-2xl border-2 border-dashed transition-shadow',
+                  'group/zone pointer-events-none absolute rounded-2xl border-2 border-dashed transition-shadow',
                   isSelected && 'ring-2 ring-indigo-500/35 shadow-sm',
                 )}
               >
@@ -1095,9 +1201,79 @@ export function CanvasIsometric({
                   <span>{group.name}</span>
                   <span className="opacity-70">({box.memberCount})</span>
                 </div>
+
+                {/* Area Resize Handle */}
+                <div
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return
+                    e.stopPropagation()
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                    onSelect({ kind: 'group', id: group.id })
+                    setGroupResizeState({
+                      groupId: group.id,
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      left: box.left,
+                      top: box.top,
+                      startWidth: box.width,
+                      startHeight: box.height,
+                    })
+                  }}
+                  onPointerMove={(e) => {
+                    if (!groupResizeState || groupResizeState.groupId !== group.id) return
+                    const dx = (e.clientX - groupResizeState.startClientX) / zoom
+                    const dy = (e.clientY - groupResizeState.startClientY) / zoom
+                    onUpdateGroup(
+                      group.id,
+                      {
+                        bounds: screenRectToCanonicalBounds(
+                          groupResizeState.left,
+                          groupResizeState.top,
+                          Math.max(160, groupResizeState.startWidth + dx),
+                          Math.max(100, groupResizeState.startHeight + dy),
+                        ),
+                      },
+                    )
+                  }}
+                  onPointerUp={(e) => {
+                    if (!groupResizeState) return
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                      e.currentTarget.releasePointerCapture(e.pointerId)
+                    }
+                    setGroupResizeState(null)
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                  title="Drag to resize group area"
+                  style={{ borderColor: theme.strokeHex }}
+                  className={cn(
+                    'pointer-events-auto absolute -right-1.5 -bottom-1.5 size-3.5 cursor-nwse-resize rounded-sm border-2 bg-background shadow-xs transition-opacity',
+                    isSelected ? 'opacity-100' : 'opacity-0 group-hover/zone:opacity-100',
+                  )}
+                />
               </div>
             )
           })}
+
+          {areaDrawState && (() => {
+            const ax = Math.min(areaDrawState.startX, areaDrawState.currentX)
+            const ay = Math.min(areaDrawState.startY, areaDrawState.currentY)
+            const aw = Math.abs(areaDrawState.currentX - areaDrawState.startX)
+            const ah = Math.abs(areaDrawState.currentY - areaDrawState.startY)
+            const countInside = nodes.filter((n) => {
+              const { cx, cy } = nodeToScreenCenter(n)
+              return cx >= ax && cx <= ax + aw && cy >= ay && cy <= ay + ah
+            }).length
+            return (
+              <div
+                style={{ left: ax, top: ay, width: aw, height: ah }}
+                className="pointer-events-none absolute z-30 rounded-2xl border-2 border-dashed border-primary bg-primary/10"
+              >
+                <span className="absolute -top-3 left-4 rounded-full bg-primary px-2 py-0.5 font-mono text-[10px] font-semibold text-primary-foreground shadow-xs">
+                  New Area ({countInside} {countInside === 1 ? 'module' : 'modules'})
+                </span>
+              </div>
+            )
+          })()}
           {/* Overflow-visible SVG Connections + Animated Packets */}
           <svg
             width={1}
@@ -1522,6 +1698,7 @@ export function CanvasIsometric({
                   <IsometricNodeGraphic
                     type={node.type}
                     name={node.name}
+                    subtitle={node.config ? summarizeNodeConfig(node) : undefined}
                     isSelected={isSelected || isConnectSrc || isConnectTarget}
                     isActive={isFlowNode}
                     health={telemetry?.health ?? 'healthy'}

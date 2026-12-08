@@ -41,6 +41,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
+import { isNodeCenterInsideBounds } from '@/features/canvas/lib/layout'
 import { GROUP_COLOR_META, MODULE_DEFINITIONS, MODULE_MAP } from '@/features/catalog/lib/modules'
 import type { SimulationReport } from '@/features/simulation/lib/simulator'
 import { cn } from 'cn'
@@ -627,6 +628,33 @@ export function InspectorPanel({
                 </div>
               </div>
 
+              {selectedGroup.bounds && (
+                <div className="space-y-2 rounded-lg border border-border/70 bg-muted/35 p-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium text-foreground">Area Bounds</span>
+                    <span className="font-mono text-[10px] text-muted-foreground">
+                      {Math.round(selectedGroup.bounds.width)} × {Math.round(selectedGroup.bounds.height)}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="secondary"
+                    className="w-full text-[11px]"
+                    onClick={() => {
+                      const enclosed = nodes
+                        .filter((n) => isNodeCenterInsideBounds(n, selectedGroup.bounds!))
+                        .map((n) => n.id)
+                      onUpdateGroup(selectedGroup.id, {
+                        nodeIds: Array.from(new Set([...selectedGroup.nodeIds, ...enclosed])),
+                      })
+                    }}
+                  >
+                    Capture Modules Inside Area
+                  </Button>
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <span className="text-xs font-medium text-foreground">
                   Components in group ({selectedGroup.nodeIds.filter((id) => nodeById.has(id)).length})
@@ -710,6 +738,22 @@ export function InspectorPanel({
                   <div>p95: {simulation.p95LatencyMs}ms</div>
                   <div>p99: {simulation.p99LatencyMs}ms</div>
                   <div>Goodput: {simulation.effectiveThroughputRps.toLocaleString()} rps</div>
+                </div>
+                <div className="space-y-1 border-t border-border/60 pt-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      Client Device Sees
+                    </span>
+                    <Badge
+                      variant={simulation.hasClientReturnPath ? 'outline' : 'destructive'}
+                      className="text-[9px]"
+                    >
+                      {simulation.hasClientReturnPath ? 'Response Wired' : 'No Return Link'}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] leading-snug text-foreground/90">
+                    {simulation.clientDeviceOutput}
+                  </p>
                 </div>
                 {simulation.optimizationTips.length > 0 && (
                   <div className="space-y-1 border-t border-border/60 pt-2">

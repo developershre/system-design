@@ -174,22 +174,40 @@ export function getComponentArchetype(type: ModuleType): ComponentConfigArchetyp
   switch (type) {
     case 'queue':
     case 'aws_sqs_sns':
+    case 'aws_kinesis':
+    case 'aws_eventbridge':
     case 'event_stream':
+    case 'kafka_broker':
+    case 'rabbitmq_broker':
     case 'worker':
+    case 'dlq':
+    case 'cdc_connector':
       return 'queue'
     case 'cache':
+    case 'aws_elasticache':
       return 'cache'
     case 'client':
     case 'dns':
+    case 'aws_route53':
     case 'cdn':
+    case 'cdn_edge_worker':
     case 'aws_cloudfront':
     case 'firewall':
+    case 'aws_waf':
     case 'reverse_proxy':
+    case 'nginx_ingress':
     case 'load_balancer':
+    case 'aws_alb':
     case 'api_gateway':
+    case 'aws_api_gateway':
+    case 'grpc_gateway':
+    case 'circuit_breaker':
+    case 'llm_gateway':
     case 'aws_vpc':
     case 'service_mesh':
     case 'auth':
+    case 'aws_cognito':
+    case 'rate_limiter':
       return 'gateway'
     case 'database':
     case 'postgres_sql':
@@ -198,22 +216,32 @@ export function getComponentArchetype(type: ModuleType): ComponentConfigArchetyp
     case 'graph_db':
     case 'vector_db':
     case 'data_warehouse':
+    case 'aws_redshift':
     case 'object_storage':
     case 'aws_rds':
     case 'aws_dynamodb':
     case 'aws_s3':
     case 'search':
+    case 'distributed_lock':
       return 'database'
     case 'n8n':
     case 'zapier_make':
     case 'temporal_workflow':
+    case 'aws_step_functions':
     case 'airflow_etl':
+    case 'etl_pipeline':
+    case 'rag_indexer':
+    case 'blob_cdn_origin':
     case 'rpa_bot':
     case 'webhook':
     case 'cron':
     case 'monitoring':
+    case 'aws_cloudwatch':
+    case 'prometheus_grafana':
+    case 'opentelemetry_collector':
     case 'audit_log':
     case 'secrets_vault':
+    case 'aws_secrets_manager':
     case 'feature_flags':
     case 'payment_gateway':
     case 'notifications':
@@ -230,9 +258,11 @@ export function getConfigSchemaForModule(type: ModuleType): ComponentConfigSchem
 
   switch (archetype) {
     case 'queue': {
-      const isStream = type === 'event_stream'
+      const isStream =
+        type === 'event_stream' || type === 'aws_kinesis' || type === 'cdc_connector'
       const isWorker = type === 'worker'
-      const isSqs = type === 'aws_sqs_sns'
+      const isSqs =
+        type === 'aws_sqs_sns' || type === 'aws_eventbridge' || type === 'dlq'
       return {
         archetype: 'queue',
         title: isStream

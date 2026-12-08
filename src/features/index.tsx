@@ -7,12 +7,16 @@ import {
   type ContextMenuState,
 } from "@/features/canvas/components/CanvasContextMenu";
 import { CanvasIsometric } from "@/features/canvas/components/CanvasIsometric";
-import { ComponentPalette } from "@/features/catalog/components/ComponentPalette";
 import {
   ComponentGuideDialog,
   type GuideTarget,
 } from "@/features/catalog/components/ComponentGuideDialog";
+import { EditorTabsBar } from "@/features/files/components/EditorTabsBar";
 import { DesignHeader } from "@/features/layout/components/DesignHeader";
+import {
+  WorkspaceSidebar,
+  type SidebarTabId,
+} from "@/features/layout/components/WorkspaceSidebar";
 import { ExportSettingsSheet } from "@/features/settings/components/ExportSettingsSheet";
 import { InspectorPanel } from "@/features/inspector/components/InspectorPanel";
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
@@ -22,17 +26,31 @@ import {
   exportToMermaid,
   generateDesign,
   sanitizeWorkspaceJson,
-  type SanitizedWorkspace,
 } from "@/features/architect/lib/generator";
-import { autoLayoutNodes } from "@/features/canvas/lib/layout";
+import {
+  createArchitectureFile,
+  createArchitectureFolder,
+  duplicateArchitectureFile,
+  loadFileSystem,
+  parseImportedArchitectureFile,
+  saveFileSystem,
+  subscribeFileSystemSync,
+} from "@/features/files/lib/fileStore";
+import {
+  autoLayoutNodes,
+  isNodeCenterInsideBounds,
+} from "@/features/canvas/lib/layout";
 import type { SceneStyleId } from "@/features/canvas/lib/models3d";
 import { MODULE_MAP } from "@/features/catalog/lib/modules";
 import { analyzeAndSimulate } from "@/features/simulation/lib/simulator";
 import type {
+  ArchitectureFile,
+  ArchitectureFolder,
   DesignDetailLevel,
   DesignEdge,
   DesignGroup,
   DesignNode,
+  GroupBounds,
   GroupColorId,
   ModuleType,
   Selection,
@@ -40,7 +58,6 @@ import type {
 } from "@/types/design";
 
 const THEME_STORAGE = "design-studio-theme";
-const DESIGN_STORAGE = "design-studio-workspace-v3";
 const VIEW_MODE_STORAGE = "design-studio-view-mode-v2";
 const SCENE_STYLE_STORAGE = "design-studio-scene-style";
 const GROUP_COLOR_CYCLE: GroupColorId[] = [
@@ -52,40 +69,43 @@ const GROUP_COLOR_CYCLE: GroupColorId[] = [
   "slate",
 ];
 
-function loadInitialWorkspace(): SanitizedWorkspace {
-  try {
-    const raw = localStorage.getItem(DESIGN_STORAGE);
-    if (raw) {
-      const sanitized = sanitizeWorkspaceJson(raw);
-      if (sanitized) return sanitized;
-    }
-  } catch {
-    // Fallback to clean empty board
-  }
-  return {
-    prompt: "",
-    detailLevel: "mid",
-    nodes: [],
-    edges: [],
-    groups: [],
-    summary: "",
-    flow: [],
-  };
-}
-
 function AppWorkspace() {
-  const { toggleSidebar } = useSidebar();
-  const initial = useMemo(() => loadInitialWorkspace(), []);
-
-  const [prompt, setPrompt] = useState(initial.prompt);
-  const [detailLevel, setDetailLevel] = useState<DesignDetailLevel>(
-    initial.detailLevel,
+  const { setOpen, open: sidebarOpen, toggleSidebar } = useSidebar();
+  const initialIndex = useMemo(() => loadFileSystem(), []);
+  const initialActiveFile = useMemo(
+    () =>
+      initialIndex.files.find((f) => f.id === initialIndex.activeFileId) ??
+      initialIndex.files[0],
+    [initialIndex],
   );
-  const [nodes, setNodes] = useState<DesignNode[]>(initial.nodes);
-  const [edges, setEdges] = useState<DesignEdge[]>(initial.edges);
-  const [groups, setGroups] = useState<DesignGroup[]>(initial.groups ?? []);
-  const [summary, setSummary] = useState(initial.summary);
-  const [flow, setFlow] = useState<string[]>(initial.flow);
+
+  const [storedFiles, setStoredFiles] = useState<ArchitectureFile[]>(
+    initialIndex.files,
+  );
+  const [folders, setFolders] = useState<ArchitectureFolder[]>(
+    initialIndex.folders,
+  );
+  const [activeFileId, setActiveFileId] = useState<string>(
+    initialActiveFile.id,
+  );
+  const [openTabIds, setOpenTabIds] = useState<string[]>([initialActiveFile.id]);
+  const [sidebarTab, setSidebarTab] = useState<SidebarTabId>("components");
+  const [isAreaDrawMode, setIsAreaDrawMode] = useState(false);
+
+  const [prompt, setPrompt] = useState(initialActiveFile.prompt);
+  const [detailLevel, setDetailLevel] = useState<DesignDetailLevel>(
+    initialActiveFile.detailLevel,
+  );
+  const [nodes, setNodes] = useState<DesignNode[]>(initialActiveFile.nodes);
+  const [edges, setEdges] = useState<DesignEdge[]>(initialActiveFile.edges);
+  const [groups, setGroups] = useState<DesignGroup[]>(
+    initialActiveFile.groups ?? [],
+  );
+  const [summary, setSummary] = useState(initialActiveFile.summary);
+  const [clientOutput, setClientOutput] = useState(
+    initialActiveFile.clientOutput ?? "",
+  );
+  const [flow, setFlow] = useState<string[]>(initialActiveFile.flow);
 
   const [selection, setSelection] = useState<Selection>(null);
   const [multiSelectedIds, setMultiSelectedIds] = useState<string[]>([]);
@@ -98,6 +118,7 @@ function AppWorkspace() {
   const [isExportOpen, setIsExportOpen] = useState(false);
 
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    if (initialActiveFile.viewMode) return initialActiveFile.viewMode;
     try {
       const saved = localStorage.getItem(VIEW_MODE_STORAGE);
       if (saved === "3d-iso" || saved === "3d-orbit" || saved === "2d")
@@ -130,9 +151,11 @@ function AppWorkspace() {
     return "studio";
   });
 
-  const [trafficRps, setTrafficRps] = useState(5000);
-  const [isSimActive, setIsSimActive] = useState(initial.nodes.length > 0);
-  const [isPlaying, setIsPlaying] = useState(initial.nodes.length > 0);
+  const [trafficRps, setTrafficRps] = useState(initialActiveFile.trafficRps);
+  const [isSimActive, setIsSimActive] = useState(
+    initialActiveFile.nodes.length > 0,
+  );
+  const [isPlaying, setIsPlaying] = useState(initialActiveFile.nodes.length > 0);
   const [activeStepIndex, setActiveStepIndex] = useState(0);
 
   const viewportCenterRef = useRef<() => { x: number; y: number }>(() => ({
@@ -175,22 +198,83 @@ function AppWorkspace() {
     }
   }, [sceneStyle]);
 
+  const allFiles = useMemo(
+    () =>
+      storedFiles.map((file) =>
+        file.id === activeFileId
+          ? {
+              ...file,
+              prompt,
+              detailLevel,
+              nodes,
+              edges,
+              groups,
+              summary,
+              clientOutput,
+              flow,
+              trafficRps,
+              viewMode,
+            }
+          : file,
+      ),
+    [
+      storedFiles,
+      activeFileId,
+      prompt,
+      detailLevel,
+      nodes,
+      edges,
+      groups,
+      summary,
+      clientOutput,
+      flow,
+      trafficRps,
+      viewMode,
+    ],
+  );
+
+  const activeFile = useMemo(
+    () => allFiles.find((f) => f.id === activeFileId) ?? allFiles[0],
+    [allFiles, activeFileId],
+  );
+
+  const skipNextPersistRef = useRef(false);
+
   useEffect(() => {
-    try {
-      const payload: SanitizedWorkspace = {
-        prompt,
-        detailLevel,
-        nodes,
-        edges,
-        groups,
-        summary,
-        flow,
-      };
-      localStorage.setItem(DESIGN_STORAGE, JSON.stringify(payload));
-    } catch {
-      // Ignore storage quota errors
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
+      return;
     }
-  }, [prompt, detailLevel, nodes, edges, groups, summary, flow]);
+    const now = Date.now();
+    saveFileSystem({
+      version: 1,
+      activeFileId,
+      folders,
+      files: allFiles.map((f) =>
+        f.id === activeFileId ? { ...f, updatedAt: now } : f,
+      ),
+    });
+  }, [activeFileId, folders, allFiles]);
+
+  useEffect(() => {
+    return subscribeFileSystemSync((remote) => {
+      skipNextPersistRef.current = true;
+      setStoredFiles(remote.files);
+      setFolders(remote.folders);
+      const updatedActive = remote.files.find((f) => f.id === activeFileId);
+      if (updatedActive) {
+        setPrompt(updatedActive.prompt);
+        setDetailLevel(updatedActive.detailLevel);
+        setNodes(updatedActive.nodes);
+        setEdges(updatedActive.edges);
+        setGroups(updatedActive.groups);
+        setSummary(updatedActive.summary);
+        setClientOutput(updatedActive.clientOutput ?? "");
+        setFlow(updatedActive.flow);
+        setTrafficRps(updatedActive.trafficRps);
+      }
+    });
+  }, [activeFileId]);
 
   const nodeById = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
 
@@ -231,6 +315,7 @@ function AppWorkspace() {
     () =>
       JSON.stringify(
         {
+          name: activeFile?.name,
           summary,
           flow,
           detailLevel,
@@ -241,7 +326,7 @@ function AppWorkspace() {
         null,
         2,
       ),
-    [summary, flow, detailLevel, nodes, edges, groups],
+    [activeFile?.name, summary, flow, detailLevel, nodes, edges, groups],
   );
 
   const handleSelect = (next: Selection) => {
@@ -288,6 +373,25 @@ function AppWorkspace() {
     setIsInspectorOpen(true);
   };
 
+  const handleCreateGroupFromArea = (bounds: GroupBounds) => {
+    const nextIndex = groups.length + 1;
+    const color = GROUP_COLOR_CYCLE[groups.length % GROUP_COLOR_CYCLE.length];
+    const enclosedIds = nodes
+      .filter((n) => isNodeCenterInsideBounds(n, bounds))
+      .map((n) => n.id);
+    const newGroup: DesignGroup = {
+      id: `grp_${Date.now().toString(36)}`,
+      name: `Zone ${nextIndex}`,
+      color,
+      nodeIds: enclosedIds,
+      bounds,
+    };
+    setGroups((prev) => [...prev, newGroup]);
+    setMultiSelectedIds([]);
+    setSelection({ kind: "group", id: newGroup.id });
+    setIsInspectorOpen(true);
+  };
+
   const handleUpdateGroup = (id: string, patch: Partial<DesignGroup>) => {
     setGroups((prev) =>
       prev.map((g) => (g.id === id ? { ...g, ...patch } : g)),
@@ -303,6 +407,22 @@ function AppWorkspace() {
         memberSet.has(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n,
       ),
     );
+    if (group.bounds) {
+      setGroups((prev) =>
+        prev.map((g) =>
+          g.id === groupId && g.bounds
+            ? {
+                ...g,
+                bounds: {
+                  ...g.bounds,
+                  x: g.bounds.x + dx,
+                  y: g.bounds.y + dy,
+                },
+              }
+            : g,
+        ),
+      );
+    }
   };
 
   const handleDeleteGroup = (id: string) => {
@@ -320,6 +440,7 @@ function AppWorkspace() {
       setGroups([]);
       setMultiSelectedIds([]);
       setSummary(result.summary);
+      setClientOutput(result.clientOutput ?? "");
       setFlow(result.flow);
       setSelection(null);
       setActiveStepIndex(0);
@@ -336,6 +457,25 @@ function AppWorkspace() {
     }
   };
 
+  const syncBoundedGroupsForNodes = (nextNodes: DesignNode[]) => {
+    setGroups((prev) => {
+      let anyChanged = false;
+      const updated = prev.map((group) => {
+        if (!group.bounds) return group;
+        const nextIds = nextNodes
+          .filter((n) => isNodeCenterInsideBounds(n, group.bounds!))
+          .map((n) => n.id);
+        const same =
+          nextIds.length === group.nodeIds.length &&
+          nextIds.every((id, idx) => group.nodeIds[idx] === id);
+        if (same) return group;
+        anyChanged = true;
+        return { ...group, nodeIds: nextIds };
+      });
+      return anyChanged ? updated : prev;
+    });
+  };
+
   const addNodeAt = (type: ModuleType, x: number, y: number) => {
     const def = MODULE_MAP[type];
     const id = createNodeId(type);
@@ -347,7 +487,10 @@ function AppWorkspace() {
       x,
       y,
     };
-    setNodes((prev) => [...prev, newNode]);
+    const nextNodes = [...nodes, newNode];
+    setNodes(nextNodes);
+    syncBoundedGroupsForNodes(nextNodes);
+    if (!isSimActive) setIsSimActive(true);
     handleSelect({ kind: "node", id });
   };
 
@@ -363,7 +506,9 @@ function AppWorkspace() {
   };
 
   const handleMoveNode = (id: string, x: number, y: number) => {
-    setNodes((prev) => prev.map((n) => (n.id === id ? { ...n, x, y } : n)));
+    const nextNodes = nodes.map((n) => (n.id === id ? { ...n, x, y } : n));
+    setNodes(nextNodes);
+    syncBoundedGroupsForNodes(nextNodes);
   };
 
   const handleUpdateNode = (id: string, patch: Partial<DesignNode>) => {
@@ -391,7 +536,7 @@ function AppWorkspace() {
     setGroups((prev) =>
       prev
         .map((g) => ({ ...g, nodeIds: g.nodeIds.filter((nid) => nid !== id) }))
-        .filter((g) => g.nodeIds.length > 0),
+        .filter((g) => g.nodeIds.length > 0 || Boolean(g.bounds)),
     );
     setMultiSelectedIds((prev) => prev.filter((nid) => nid !== id));
     setSelection(null);
@@ -410,7 +555,7 @@ function AppWorkspace() {
           ...g,
           nodeIds: g.nodeIds.filter((nid) => !deleteSet.has(nid)),
         }))
-        .filter((g) => g.nodeIds.length > 0),
+        .filter((g) => g.nodeIds.length > 0 || Boolean(g.bounds)),
     );
     setMultiSelectedIds([]);
     setSelection((prev) =>
@@ -453,6 +598,8 @@ function AppWorkspace() {
       label: "REST",
     };
     setEdges((prev) => [...prev, newEdge]);
+    setIsSimActive(true);
+    setIsPlaying(true);
     handleSelect({ kind: "edge", id: newEdge.id });
   };
 
@@ -587,6 +734,7 @@ function AppWorkspace() {
     setGroups([]);
     setMultiSelectedIds([]);
     setSummary("");
+    setClientOutput("");
     setFlow([]);
     setSelection(null);
     setIsPlaying(false);
@@ -604,6 +752,7 @@ function AppWorkspace() {
       setEdges(sanitized.edges);
       setGroups(sanitized.groups);
       if (sanitized.summary) setSummary(sanitized.summary);
+      if (sanitized.clientOutput) setClientOutput(sanitized.clientOutput);
       if (sanitized.flow.length > 0) setFlow(sanitized.flow);
       setDetailLevel(sanitized.detailLevel);
       setMultiSelectedIds([]);
@@ -613,6 +762,155 @@ function AppWorkspace() {
     } catch {
       return "Invalid JSON format. Please check syntax and try again.";
     }
+  };
+
+  const applyFileToCanvas = (target: ArchitectureFile) => {
+    setActiveFileId(target.id);
+    setOpenTabIds((prev) =>
+      prev.includes(target.id) ? prev : [...prev, target.id],
+    );
+    setPrompt(target.prompt);
+    setDetailLevel(target.detailLevel);
+    setNodes(target.nodes);
+    setEdges(target.edges);
+    setGroups(target.groups);
+    setSummary(target.summary);
+    setClientOutput(target.clientOutput ?? "");
+    setFlow(target.flow);
+    setTrafficRps(target.trafficRps);
+    if (target.viewMode) setViewMode(target.viewMode);
+    setSelection(null);
+    setMultiSelectedIds([]);
+    setContextMenu(null);
+    setError(null);
+    setActiveStepIndex(0);
+    setIsSimActive(target.nodes.length > 0);
+    setIsPlaying(target.nodes.length > 0);
+    setIsAreaDrawMode(false);
+    setCenterRequest({ nodeId: null, nonce: Date.now() });
+  };
+
+  const openEditorFiles = useMemo(() => {
+    const byId = new Map(allFiles.map((f) => [f.id, f]));
+    const resolved = openTabIds
+      .map((id) => byId.get(id))
+      .filter((f): f is ArchitectureFile => Boolean(f));
+    if (resolved.length === 0 && activeFile) return [activeFile];
+    return resolved;
+  }, [allFiles, openTabIds, activeFile]);
+
+  const handleCloseTab = (fileId: string) => {
+    if (openEditorFiles.length <= 1) return;
+    const nextIds = openEditorFiles
+      .map((f) => f.id)
+      .filter((id) => id !== fileId);
+    setOpenTabIds(nextIds);
+    if (fileId === activeFileId && nextIds.length > 0) {
+      const fallback = allFiles.find((f) => f.id === nextIds[nextIds.length - 1]);
+      if (fallback) {
+        setStoredFiles(allFiles);
+        applyFileToCanvas(fallback);
+      }
+    }
+  };
+
+  const handleSelectFile = (fileId: string) => {
+    if (fileId === activeFileId) return;
+    const nextFile = allFiles.find((f) => f.id === fileId);
+    if (!nextFile) return;
+    setStoredFiles(allFiles);
+    applyFileToCanvas(nextFile);
+  };
+
+  const handleCreateFile = (opts?: {
+    name?: string;
+    folderId?: string | null;
+    starterId?: string;
+  }) => {
+    const newFile = createArchitectureFile({
+      name: opts?.name ?? `Architecture ${allFiles.length + 1}`,
+      folderId: opts?.folderId ?? null,
+      starterId: opts?.starterId,
+      viewMode,
+    });
+    setStoredFiles([...allFiles, newFile]);
+    applyFileToCanvas(newFile);
+  };
+
+  const handleRenameFile = (fileId: string, name: string) => {
+    const trimmed = name.trim().slice(0, 80);
+    if (!trimmed) return;
+    setStoredFiles(
+      allFiles.map((f) =>
+        f.id === fileId ? { ...f, name: trimmed, updatedAt: Date.now() } : f,
+      ),
+    );
+  };
+
+  const handleDuplicateFile = (fileId: string) => {
+    const source = allFiles.find((f) => f.id === fileId);
+    if (!source) return;
+    const copy = duplicateArchitectureFile(source, allFiles);
+    setStoredFiles([...allFiles, copy]);
+    applyFileToCanvas(copy);
+  };
+
+  const handleMoveFile = (fileId: string, folderId: string | null) => {
+    setStoredFiles(
+      allFiles.map((f) =>
+        f.id === fileId ? { ...f, folderId, updatedAt: Date.now() } : f,
+      ),
+    );
+  };
+
+  const handleDeleteFile = (fileId: string) => {
+    if (allFiles.length <= 1) return;
+    const remaining = allFiles.filter((f) => f.id !== fileId);
+    setStoredFiles(remaining);
+    setOpenTabIds((prev) => prev.filter((id) => id !== fileId));
+    if (fileId === activeFileId) {
+      applyFileToCanvas(remaining[0]);
+    }
+  };
+
+  const handleCreateFolder = (name: string) => {
+    const folder = createArchitectureFolder(name);
+    setFolders((prev) => [...prev, folder]);
+  };
+
+  const handleRenameFolder = (folderId: string, name: string) => {
+    const trimmed = name.trim().slice(0, 64);
+    if (!trimmed) return;
+    setFolders((prev) =>
+      prev.map((fld) =>
+        fld.id === folderId
+          ? { ...fld, name: trimmed, updatedAt: Date.now() }
+          : fld,
+      ),
+    );
+  };
+
+  const handleDeleteFolder = (folderId: string) => {
+    setFolders((prev) => prev.filter((fld) => fld.id !== folderId));
+    setStoredFiles(
+      allFiles.map((f) => (f.folderId === folderId ? { ...f, folderId: null } : f)),
+    );
+  };
+
+  const handleImportAsNewFile = (
+    rawJson: string,
+    fileNameHint?: string,
+  ): string | null => {
+    const imported = parseImportedArchitectureFile(
+      rawJson,
+      fileNameHint || `Imported Architecture ${allFiles.length + 1}`,
+    );
+    if (!imported) {
+      return "Could not parse architecture JSON. Make sure it contains valid nodes and edges arrays.";
+    }
+    setStoredFiles([...allFiles, imported]);
+    applyFileToCanvas(imported);
+    return null;
   };
 
   const handleTogglePlay = () => {
@@ -681,6 +979,7 @@ function AppWorkspace() {
         if (isArchitectOpen) setIsArchitectOpen(false);
         if (isInspectorOpen) setIsInspectorOpen(false);
         if (isExportOpen) setIsExportOpen(false);
+        if (isAreaDrawMode) setIsAreaDrawMode(false);
         return;
       }
 
@@ -817,7 +1116,29 @@ function AppWorkspace() {
 
       if (key === "k" || (e.key === "/" && !e.shiftKey)) {
         e.preventDefault();
-        toggleSidebar();
+        if (sidebarOpen && sidebarTab === "components") {
+          toggleSidebar();
+        } else {
+          setSidebarTab("components");
+          setOpen(true);
+        }
+        return;
+      }
+
+      if (key === "f" && !mod) {
+        e.preventDefault();
+        if (sidebarOpen && sidebarTab === "files") {
+          toggleSidebar();
+        } else {
+          setSidebarTab("files");
+          setOpen(true);
+        }
+        return;
+      }
+
+      if (key === "g" && !mod) {
+        e.preventDefault();
+        setIsAreaDrawMode((v) => !v);
       }
     };
   });
@@ -831,6 +1152,9 @@ function AppWorkspace() {
   return (
     <>
       <DesignHeader
+        sidebarTab={sidebarTab}
+        onOpenSidebarTab={setSidebarTab}
+        fileCount={allFiles.length}
         viewMode={viewMode}
         onChangeViewMode={setViewMode}
         isArchitectOpen={isArchitectOpen}
@@ -843,16 +1167,39 @@ function AppWorkspace() {
         onToggleTheme={() => setIsDark((d) => !d)}
       />
 
-      {/* Full-viewport Main Workspace with Components Sidebar + Canvas */}
+      {/* Full-viewport IDE Workspace: Explorer/Catalog Sidebar + Editor Tabs + Canvas */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <ComponentPalette
+        <WorkspaceSidebar
+          activeTab={sidebarTab}
+          onChangeTab={setSidebarTab}
           onAddModule={handleTapPalette}
           onOpenGuide={(type) => setGuideTarget({ type })}
           viewMode={viewMode}
           visibleNodes={nodes}
+          files={allFiles}
+          folders={folders}
+          activeFileId={activeFileId}
+          onSelectFile={handleSelectFile}
+          onCreateFile={handleCreateFile}
+          onRenameFile={handleRenameFile}
+          onDuplicateFile={handleDuplicateFile}
+          onMoveFile={handleMoveFile}
+          onDeleteFile={handleDeleteFile}
+          onCreateFolder={handleCreateFolder}
+          onRenameFolder={handleRenameFolder}
+          onDeleteFolder={handleDeleteFolder}
+          onImportAsNewFile={handleImportAsNewFile}
         />
 
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+          <EditorTabsBar
+            openFiles={openEditorFiles}
+            activeFileId={activeFileId}
+            onSelectFile={handleSelectFile}
+            onCloseTab={handleCloseTab}
+            onNewFile={() => handleCreateFile()}
+            onRenameFile={handleRenameFile}
+          />
           {viewMode === "3d-iso" ? (
             <CanvasIsometric
               nodes={nodes}
@@ -864,6 +1211,12 @@ function AppWorkspace() {
               onToggleMultiSelect={handleToggleMultiSelect}
               onClearMultiSelect={() => setMultiSelectedIds([])}
               onCreateGroupFromSelection={handleCreateGroupFromSelection}
+              isAreaDrawMode={isAreaDrawMode}
+              onToggleAreaDrawMode={(next) =>
+                setIsAreaDrawMode((prev) => (typeof next === "boolean" ? next : !prev))
+              }
+              onCreateGroupFromArea={handleCreateGroupFromArea}
+              onUpdateGroup={handleUpdateGroup}
               onMoveNode={handleMoveNode}
               onMoveGroup={handleMoveGroup}
               onDropNewNode={addNodeAt}
@@ -898,6 +1251,11 @@ function AppWorkspace() {
               onToggleMultiSelect={handleToggleMultiSelect}
               onClearMultiSelect={() => setMultiSelectedIds([])}
               onCreateGroupFromSelection={handleCreateGroupFromSelection}
+              isAreaDrawMode={isAreaDrawMode}
+              onToggleAreaDrawMode={(next) =>
+                setIsAreaDrawMode((prev) => (typeof next === "boolean" ? next : !prev))
+              }
+              onCreateGroupFromArea={handleCreateGroupFromArea}
               onMoveNode={handleMoveNode}
               onMoveGroup={handleMoveGroup}
               onDropNewNode={addNodeAt}
@@ -933,6 +1291,12 @@ function AppWorkspace() {
               onToggleMultiSelect={handleToggleMultiSelect}
               onClearMultiSelect={() => setMultiSelectedIds([])}
               onCreateGroupFromSelection={handleCreateGroupFromSelection}
+              isAreaDrawMode={isAreaDrawMode}
+              onToggleAreaDrawMode={(next) =>
+                setIsAreaDrawMode((prev) => (typeof next === "boolean" ? next : !prev))
+              }
+              onCreateGroupFromArea={handleCreateGroupFromArea}
+              onUpdateGroup={handleUpdateGroup}
               onMoveNode={handleMoveNode}
               onMoveGroup={handleMoveGroup}
               onDropNewNode={addNodeAt}
@@ -981,6 +1345,10 @@ function AppWorkspace() {
         onDeleteNode={handleDeleteNode}
         onDeleteMultiSelected={handleDeleteMultiSelected}
         onCreateGroupFromSelection={handleCreateGroupFromSelection}
+        onStartAreaDraw={() => setIsAreaDrawMode(true)}
+        onCreateAreaAt={(x, y) =>
+          handleCreateGroupFromArea({ x, y, width: 320, height: 220 })
+        }
         onReverseEdge={handleReverseEdge}
         onUpdateEdge={handleUpdateEdge}
         onSplitEdge={handleSplitEdge}
@@ -1006,6 +1374,9 @@ function AppWorkspace() {
         isGenerating={isGenerating}
         error={error}
         summary={summary}
+        clientOutput={clientOutput}
+        liveClientOutput={simulation.clientDeviceOutput}
+        hasClientReturnPath={simulation.hasClientReturnPath}
         flow={flow}
         hasNodes={nodes.length > 0}
         onReplaySim={handleReplaySim}
@@ -1061,9 +1432,11 @@ function AppWorkspace() {
       <ExportSettingsSheet
         open={isExportOpen}
         onOpenChange={setIsExportOpen}
+        activeFileName={activeFile?.name ?? "design-system-architecture"}
         mermaidOutput={mermaidOutput}
         jsonOutput={jsonOutput}
         onImportJson={handleImportJson}
+        onImportAsNewFile={handleImportAsNewFile}
       />
     </>
   );
