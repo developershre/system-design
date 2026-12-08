@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
-import { Card } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type {
   ArraySnapshot,
   BinaryTreeNodeSnap,
@@ -51,25 +52,50 @@ function highlightStrokeFill(role?: HighlightRole): {
   }
 }
 
+function StructureCard({
+  label,
+  name,
+  meta,
+  children,
+}: {
+  label: string
+  name: string
+  meta: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <Card className="overflow-hidden border-border/80 bg-card/95 transition-shadow duration-200 hover:shadow-md">
+      <CardHeader className="flex flex-row items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <Badge variant="secondary" className="font-mono text-[10px]">
+            {label}
+          </Badge>
+          <CardTitle className="min-w-0 break-words font-mono text-sm font-semibold">
+            {name}
+          </CardTitle>
+        </div>
+        {meta && (
+          <div className="shrink-0 text-right font-mono text-xs text-muted-foreground">
+            {meta}
+          </div>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-4">{children}</CardContent>
+    </Card>
+  )
+}
+
 function ArrayView({ snap }: { snap: ArraySnapshot }) {
   const numericValues = snap.items.map((v) => (typeof v === 'number' ? v : 0))
   const allNumeric = snap.items.length > 0 && snap.items.every((v) => typeof v === 'number')
   const maxVal = allNumeric ? Math.max(1, ...numericValues) : 1
 
   return (
-    <Card className="overflow-hidden border-border/80 bg-card/95 p-4 shadow-sm transition-shadow duration-200 hover:shadow-md">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="font-mono text-[10px]">
-            Array
-          </Badge>
-          <span className="font-mono text-xs font-semibold text-foreground">{snap.name}</span>
-        </div>
-        <span className="font-mono text-[11px] text-muted-foreground">
-          length = {snap.items.length}
-        </span>
-      </div>
-
+    <StructureCard
+      label="Array"
+      name={snap.name}
+      meta={`length = ${snap.items.length}`}
+    >
       {snap.items.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border py-6 text-center font-mono text-xs text-muted-foreground">
           [] (empty array)
@@ -129,25 +155,17 @@ function ArrayView({ snap }: { snap: ArraySnapshot }) {
           </div>
         </div>
       )}
-    </Card>
+    </StructureCard>
   )
 }
 
 function LinkedListView({ snap }: { snap: LinkedListSnapshot }) {
   return (
-    <Card className="overflow-hidden border-border/80 bg-card/95 p-4 shadow-sm transition-shadow duration-200 hover:shadow-md">
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="font-mono text-[10px]">
-            Linked List
-          </Badge>
-          <span className="font-mono text-xs font-semibold text-foreground">{snap.name}</span>
-        </div>
-        <span className="font-mono text-[11px] text-muted-foreground">
-          {snap.nodes.length} nodes
-        </span>
-      </div>
-
+    <StructureCard
+      label="Linked List"
+      name={snap.name}
+      meta={`${snap.nodes.length} nodes`}
+    >
       {snap.nodes.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border py-6 text-center font-mono text-xs text-muted-foreground">
           HEAD -&gt; NULL
@@ -181,26 +199,18 @@ function LinkedListView({ snap }: { snap: LinkedListSnapshot }) {
           </Badge>
         </div>
       )}
-    </Card>
+    </StructureCard>
   )
 }
 
 function StackView({ snap }: { snap: StackSnapshot }) {
   const reversed = [...snap.items].reverse()
   return (
-    <Card className="overflow-hidden border-border/80 bg-card/95 p-4 shadow-sm transition-shadow duration-200 hover:shadow-md">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="font-mono text-[10px]">
-            Stack (LIFO)
-          </Badge>
-          <span className="font-mono text-xs font-semibold text-foreground">{snap.name}</span>
-        </div>
-        <span className="font-mono text-[11px] text-muted-foreground">
-          size = {snap.items.length}
-        </span>
-      </div>
-
+    <StructureCard
+      label="Stack (LIFO)"
+      name={snap.name}
+      meta={`size = ${snap.items.length}`}
+    >
       <div className="mx-auto flex w-full max-w-xs flex-col items-center">
         {reversed.length === 0 ? (
           <div className="w-full rounded-b-xl border-x-2 border-b-2 border-dashed border-border py-8 text-center font-mono text-xs text-muted-foreground">
@@ -229,25 +239,17 @@ function StackView({ snap }: { snap: StackSnapshot }) {
           </div>
         )}
       </div>
-    </Card>
+    </StructureCard>
   )
 }
 
 function QueueView({ snap }: { snap: QueueSnapshot }) {
   return (
-    <Card className="overflow-hidden border-border/80 bg-card/95 p-4 shadow-sm transition-shadow duration-200 hover:shadow-md">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="font-mono text-[10px]">
-            Queue (FIFO)
-          </Badge>
-          <span className="font-mono text-xs font-semibold text-foreground">{snap.name}</span>
-        </div>
-        <span className="font-mono text-[11px] text-muted-foreground">
-          size = {snap.items.length}
-        </span>
-      </div>
-
+    <StructureCard
+      label="Queue (FIFO)"
+      name={snap.name}
+      meta={`size = ${snap.items.length}`}
+    >
       {snap.items.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border py-6 text-center font-mono text-xs text-muted-foreground">
           Empty Queue (FRONT == REAR)
@@ -282,7 +284,7 @@ function QueueView({ snap }: { snap: QueueSnapshot }) {
           </Badge>
         </div>
       )}
-    </Card>
+    </StructureCard>
   )
 }
 
@@ -330,17 +332,7 @@ function BinaryTreeView({ snap }: { snap: BinaryTreeSnapshot }) {
   const count = Object.keys(snap.nodes).length
 
   return (
-    <Card className="overflow-hidden border-border/80 bg-card/95 p-4 shadow-sm transition-shadow duration-200 hover:shadow-md">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="font-mono text-[10px]">
-            Binary Search Tree
-          </Badge>
-          <span className="font-mono text-xs font-semibold text-foreground">{snap.name}</span>
-        </div>
-        <span className="font-mono text-[11px] text-muted-foreground">{count} nodes</span>
-      </div>
-
+    <StructureCard label="Binary Search Tree" name={snap.name} meta={`${count} nodes`}>
       {count === 0 ? (
         <div className="rounded-lg border border-dashed border-border py-8 text-center font-mono text-xs text-muted-foreground">
           Empty Binary Tree
@@ -418,7 +410,7 @@ function BinaryTreeView({ snap }: { snap: BinaryTreeSnapshot }) {
           ))}
         </div>
       )}
-    </Card>
+    </StructureCard>
   )
 }
 
@@ -440,19 +432,11 @@ function GraphView({ snap }: { snap: GraphSnapshot }) {
   })
 
   return (
-    <Card className="overflow-hidden border-border/80 bg-card/95 p-4 shadow-sm transition-shadow duration-200 hover:shadow-md">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="font-mono text-[10px]">
-            {snap.directed ? 'Directed Graph' : 'Undirected Graph'}
-          </Badge>
-          <span className="font-mono text-xs font-semibold text-foreground">{snap.name}</span>
-        </div>
-        <span className="font-mono text-[11px] text-muted-foreground">
-          {snap.nodes.length} vertices · {snap.edges.length} edges
-        </span>
-      </div>
-
+    <StructureCard
+      label={snap.directed ? 'Directed Graph' : 'Undirected Graph'}
+      name={snap.name}
+      meta={`${snap.nodes.length} vertices · ${snap.edges.length} edges`}
+    >
       {snap.nodes.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border py-8 text-center font-mono text-xs text-muted-foreground">
           Empty Graph
@@ -578,27 +562,23 @@ function GraphView({ snap }: { snap: GraphSnapshot }) {
           ))}
         </div>
       )}
-    </Card>
+    </StructureCard>
   )
 }
 
 function HashMapView({ snap }: { snap: HashMapSnapshot }) {
   return (
-    <Card className="overflow-hidden border-border/80 bg-card/95 p-4 shadow-sm transition-shadow duration-200 hover:shadow-md">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="font-mono text-[10px]">
-            Hash Map ({snap.capacity} buckets)
-          </Badge>
-          <span className="font-mono text-xs font-semibold text-foreground">{snap.name}</span>
-        </div>
-        {snap.lastHashedKey && (
+    <StructureCard
+      label={`Hash Map (${snap.capacity} buckets)`}
+      name={snap.name}
+      meta={
+        snap.lastHashedKey && (
           <Badge variant="outline" className="font-mono text-[10px]">
             hash(&quot;{snap.lastHashedKey.key}&quot;) = bucket[{snap.lastHashedKey.bucket}]
           </Badge>
-        )}
-      </div>
-
+        )
+      }
+    >
       <div className="space-y-2">
         {snap.buckets.map((bucket, idx) => {
           const isTargetBucket = snap.lastHashedKey?.bucket === idx
@@ -642,7 +622,7 @@ function HashMapView({ snap }: { snap: HashMapSnapshot }) {
           )
         })}
       </div>
-    </Card>
+    </StructureCard>
   )
 }
 

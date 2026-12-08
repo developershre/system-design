@@ -2,11 +2,15 @@ import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+} from '@/components/ui/card'
+import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import {
@@ -45,10 +49,10 @@ export function SamplePreviewDialog({
         if (!open) onClose()
       }}
     >
-      <DialogContent className="max-w-xl">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-2xl border-0 bg-transparent p-0 shadow-none ring-0 sm:max-w-2xl">
         {sample && preview && (
-          <>
-            <DialogHeader>
+          <Card className="flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-0 overflow-hidden rounded-xl border border-border bg-popover p-0 shadow-xl ring-0">
+            <CardHeader className="shrink-0 gap-3 border-b border-border/70 px-5 pt-5 pb-4 pr-12 sm:px-6 sm:pt-6">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary" className="text-[10px]">
                   {sample.category}
@@ -60,61 +64,66 @@ export function SamplePreviewDialog({
                   {sample.defaultRps.toLocaleString()} req/s
                 </Badge>
               </div>
-              <DialogTitle className="pt-1 font-heading text-lg">{sample.title}</DialogTitle>
-              <DialogDescription className="text-xs leading-relaxed">
+              <DialogTitle className="pt-1 font-heading text-xl leading-tight font-semibold sm:text-2xl">
+                {sample.title}
+              </DialogTitle>
+              <DialogDescription className="max-w-2xl text-sm leading-relaxed">
                 {sample.tagline}
               </DialogDescription>
-            </DialogHeader>
+            </CardHeader>
 
-            <div className="space-y-4 text-xs">
-              <div className="space-y-2">
-                <span className="text-[11px] font-semibold tracking-wide text-foreground uppercase">
+            <CardContent className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+              <section className="space-y-3">
+                <h2 className="text-xs font-semibold tracking-wide text-foreground uppercase">
                   Request &amp; Response Flow
-                </span>
-                <ol className="relative space-y-2 border-l border-border/80 pl-4">
+                </h2>
+                <ol className="relative space-y-3 border-l border-border/80 pl-5">
                   {preview.flow.map((step, idx) => (
-                    <li key={step} className="relative text-muted-foreground">
-                      <span className="absolute -left-[1.35rem] top-0.5 flex size-4 items-center justify-center rounded-full border border-primary/30 bg-card font-mono text-[9.5px] font-semibold text-primary">
+                    <li key={step} className="relative text-sm leading-relaxed text-muted-foreground">
+                      <span className="absolute -left-[1.65rem] top-0 flex size-5 items-center justify-center rounded-full border border-primary/30 bg-card font-mono text-[10px] font-semibold text-primary">
                         {idx + 1}
                       </span>
-                      <span className="leading-relaxed">{step}</span>
+                      <span className="block leading-6">{step}</span>
                     </li>
                   ))}
                 </ol>
-              </div>
+              </section>
 
               {preview.clientOutput && (
-                <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-3">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-                    <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                <section className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] p-4 sm:p-5">
+                  <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
                     What Client Device Sees
-                  </span>
-                  <p className="mt-1 leading-relaxed text-muted-foreground">
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                     {preview.clientOutput}
                   </p>
-                </div>
+                </section>
               )}
 
-              <div className="space-y-2">
-                <span className="text-[11px] font-semibold tracking-wide text-foreground uppercase">
-                  Included Modules ({preview.nodes.length})
-                </span>
-                <div className="flex flex-wrap gap-1.5">
+              <section className="space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-foreground">Included modules</h2>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {preview.nodes.length} components
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
                   {preview.nodes.map((node) => (
                     <Badge
                       key={node.id}
                       variant="outline"
-                      className="gap-1.5 bg-muted/35 py-1 text-[10.5px]"
+                      className="h-auto max-w-full gap-2 whitespace-normal bg-muted/35 px-2.5 py-1.5 text-xs leading-snug"
                     >
-                      <ModuleSvgIcon type={node.type} className="size-3.5" />
+                      <ModuleSvgIcon type={node.type} className="size-4 shrink-0" />
                       {node.name}
                     </Badge>
                   ))}
                 </div>
-              </div>
-            </div>
+              </section>
+            </CardContent>
 
-            <DialogFooter className="gap-2 pt-2">
+            <CardFooter className="shrink-0 gap-2 border-border/70 px-5 py-4 sm:px-6">
               <Button type="button" variant="outline" onClick={onClose}>
                 Close
               </Button>
@@ -130,8 +139,8 @@ export function SamplePreviewDialog({
                 <span>{ctaLabel}</span>
                 <ArrowRight className="size-3.5" />
               </Button>
-            </DialogFooter>
-          </>
+            </CardFooter>
+          </Card>
         )}
       </DialogContent>
     </Dialog>

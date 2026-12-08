@@ -2,7 +2,7 @@ import { AlertCircle, Loader2, Play, Sparkles } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
@@ -135,21 +135,23 @@ export function ArchitectSheet({
                         }
                       }}
                       className={cn(
-                        'cursor-pointer gap-1 rounded-xl border p-2.5 text-left transition-all',
+                        'cursor-pointer gap-3 rounded-xl border p-3 text-left transition-all',
                         active
                           ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
                           : 'border-border bg-background hover:border-primary/40',
                       )}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-foreground">{meta.label}</span>
+                      <CardHeader className="flex flex-row items-center justify-between gap-2 p-0">
+                        <CardTitle className="text-sm font-semibold text-foreground">
+                          {meta.label}
+                        </CardTitle>
                         <Badge variant={active ? 'default' : 'secondary'} className="text-[10px]">
                           {meta.badge}
                         </Badge>
-                      </div>
-                      <p className="text-[11px] leading-snug text-muted-foreground">
+                      </CardHeader>
+                      <CardContent className="p-0 text-xs leading-relaxed text-muted-foreground">
                         {meta.description}
-                      </p>
+                      </CardContent>
                     </Card>
                   )
                 })}

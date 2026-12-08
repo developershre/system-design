@@ -16,7 +16,7 @@ import { ComponentPreview3D } from '@/features/system-design/catalog/components/
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -107,7 +107,7 @@ export function ComponentGuideDialog({
           </div>
         </DialogHeader>
 
-        <div className="space-y-3.5 text-xs">
+        <div className="space-y-4 text-xs">
           {/* Live Health Status if inspecting a placed board node */}
           {telemetry && telemetry.health !== 'healthy' && (
             <Alert
@@ -148,52 +148,54 @@ export function ComponentGuideDialog({
           </div>
 
           {/* What it does + How it works */}
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <Card className="gap-1.5 rounded-xl border border-border bg-muted/25 p-3 shadow-none">
-              <div className="flex items-center gap-1.5 font-semibold text-foreground">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Card className="gap-2.5 rounded-xl border border-border bg-muted/25 p-4 shadow-none">
+              <CardHeader className="flex flex-row items-center gap-2 p-0">
                 <BookOpen className="size-3.5 text-primary" />
-                <span>What It Does</span>
-              </div>
-              <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+                <CardTitle className="text-sm font-semibold">What It Does</CardTitle>
+              </CardHeader>
+              <CardContent className="p-0 text-xs leading-relaxed text-muted-foreground">
                 {def.purpose}
-              </p>
+              </CardContent>
             </Card>
 
-            <Card className="gap-1.5 rounded-xl border border-border bg-muted/25 p-3 shadow-none">
-              <div className="flex items-center gap-1.5 font-semibold text-foreground">
+            <Card className="gap-2.5 rounded-xl border border-border bg-muted/25 p-4 shadow-none">
+              <CardHeader className="flex flex-row items-center gap-2 p-0">
                 <Cpu className="size-3.5 text-primary" />
-                <span>How It Works</span>
-              </div>
-              <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+                <CardTitle className="text-sm font-semibold">How It Works</CardTitle>
+              </CardHeader>
+              <CardContent className="p-0 text-xs leading-relaxed text-muted-foreground">
                 {def.howItWorks}
-              </p>
+              </CardContent>
             </Card>
           </div>
 
           {/* When to use */}
-          <Card className="gap-2 rounded-xl border border-border bg-card p-3 shadow-none">
-            <div className="flex items-center gap-1.5 font-semibold text-foreground">
+          <Card className="gap-2.5 rounded-xl border border-border bg-card p-4 shadow-none">
+            <CardHeader className="flex flex-row items-center gap-2 p-0">
               <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>When To Use It</span>
-            </div>
-            <ul className="space-y-1.5 text-[11.5px] text-muted-foreground">
-              {def.whenToUse.map((item, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-emerald-500" />
-                  <span className="leading-relaxed">{item}</span>
-                </li>
-              ))}
-            </ul>
+              <CardTitle className="text-sm font-semibold">When To Use It</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <ul className="space-y-2 text-xs text-muted-foreground">
+                {def.whenToUse.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-emerald-500" />
+                    <span className="leading-relaxed">{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
           </Card>
 
           {/* Connects With + Scaling Tip */}
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <Card className="gap-2 rounded-xl border border-border bg-card p-3 shadow-none">
-              <div className="flex items-center gap-1.5 font-semibold text-foreground">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Card className="gap-2.5 rounded-xl border border-border bg-card p-4 shadow-none">
+              <CardHeader className="flex flex-row items-center gap-2 p-0">
                 <Link2 className="size-3.5 text-indigo-500" />
-                <span>Commonly Connects With</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
+                <CardTitle className="text-sm font-semibold">Commonly Connects With</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-2 p-0">
                 {def.connectsWith.map((partnerLabel) => {
                   const matched = MODULE_DEFINITIONS.find(
                     (m) =>
@@ -217,17 +219,19 @@ export function ComponentGuideDialog({
                     </Badge>
                   )
                 })}
-              </div>
+              </CardContent>
             </Card>
 
-            <Card className="gap-1.5 rounded-xl border border-sky-500/30 bg-sky-500/8 p-3 shadow-none">
-              <div className="flex items-center gap-1.5 font-semibold text-sky-800 dark:text-sky-300">
+            <Card className="gap-2.5 rounded-xl border border-sky-500/30 bg-sky-500/8 p-4 shadow-none">
+              <CardHeader className="flex flex-row items-center gap-2 p-0">
                 <TrendingUp className="size-3.5 shrink-0" />
-                <span>Beginner Scaling Tip</span>
-              </div>
-              <p className="text-[11.5px] leading-relaxed text-foreground/85">
+                <CardTitle className="text-sm font-semibold text-sky-800 dark:text-sky-300">
+                  Beginner Scaling Tip
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0 text-xs leading-relaxed text-foreground/85">
                 {def.scalingTip}
-              </p>
+              </CardContent>
             </Card>
           </div>
 

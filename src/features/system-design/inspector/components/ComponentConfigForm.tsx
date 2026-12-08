@@ -264,7 +264,7 @@ export function ComponentConfigForm({
 
   return (
     <Card size="sm" className="border-border/75 bg-card/80 shadow-none">
-      <CardHeader className="gap-1.5 border-b border-border/60 pb-2.5">
+      <CardHeader className="gap-2 border-b border-border/60 pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-0.5">
             <CardTitle className="flex items-center gap-1.5 text-xs font-semibold">
@@ -306,7 +306,7 @@ export function ComponentConfigForm({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-3 pt-2.5">
+      <CardContent className="space-y-4 pt-3">
         {/* Live capacity, sharding & latency readout */}
         <div className="space-y-1 rounded-md border border-border/60 bg-muted/35 px-2.5 py-1.5">
           <div className="flex items-center justify-between gap-2">
@@ -349,8 +349,8 @@ export function ComponentConfigForm({
           </TabsList>
 
           {/* TAB 1: Latency, Network RTT, Memory & Autoscaling */}
-          <TabsContent value="latency" className="mt-2.5 space-y-2.5">
-            <div className="grid grid-cols-2 gap-2">
+          <TabsContent value="latency" className="mt-3 space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <NumberField
                 id={`cfg-mem-${node.id}`}
                 label={schema.memoryLabel}

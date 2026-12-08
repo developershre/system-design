@@ -126,7 +126,7 @@ function FileRow({
         if (!editing) onSelect()
       }}
       className={cn(
-        'cursor-pointer gap-1.5 border p-2.5 shadow-none transition-colors',
+        'cursor-pointer gap-2 border p-3 shadow-none transition-colors',
         isActive
           ? 'border-primary/70 bg-primary/5 ring-1 ring-primary/25'
           : 'border-border/75 bg-background hover:border-border hover:bg-muted/35',

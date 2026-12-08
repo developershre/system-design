@@ -433,7 +433,7 @@ export function HomePage() {
             {/* Two Primary Mode Selector Cards */}
             <div className="grid gap-4 md:grid-cols-2">
               {/* Track 1: System Design */}
-              <div
+              <Card
                 className={cn(
                   'group relative flex flex-col justify-between gap-5 rounded-2xl border bg-card p-6 transition-all',
                   activeTrack === 'system-design'
@@ -508,10 +508,10 @@ export function HomePage() {
                     </Link>
                   </div>
                 </div>
-              </div>
+              </Card>
 
               {/* Track 2: DSA */}
-              <div
+              <Card
                 className={cn(
                   'group relative flex flex-col justify-between gap-5 rounded-2xl border bg-card p-6 transition-all',
                   activeTrack === 'dsa'
@@ -586,7 +586,7 @@ export function HomePage() {
                     </Link>
                   </div>
                 </div>
-              </div>
+              </Card>
             </div>
           </section>
 
@@ -713,9 +713,9 @@ export function HomePage() {
                                 aria-hidden="true"
                               />
                             )}
-                            <span className="truncate">{starter.title}</span>
+                            <span className="break-words">{starter.title}</span>
                           </CardTitle>
-                          <CardDescription className="line-clamp-2 min-h-8 text-xs">
+                          <CardDescription className="text-xs">
                             {starter.tagline}
                           </CardDescription>
                         </CardHeader>
@@ -1209,10 +1209,10 @@ export function HomePage() {
                               {formatUpdatedAt(file.updatedAt)}
                             </span>
                           </div>
-                          <CardTitle className="truncate pt-0.5 font-heading text-sm font-bold">
+                          <CardTitle className="break-words pt-0.5 font-heading text-sm font-bold">
                             {file.name}
                           </CardTitle>
-                          <CardDescription className="line-clamp-2 min-h-8 text-xs leading-relaxed">
+                          <CardDescription className="text-xs leading-relaxed">
                             {file.summary ||
                               file.prompt ||
                               'Blank lab ready for system blocks and simulation.'}

@@ -533,7 +533,7 @@ export function DsaQuestionsPage() {
                       </CardDescription>
                     </CardHeader>
 
-                    <CardContent className="space-y-2.5">
+                    <CardContent className="space-y-4">
                       <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
                         <Badge variant="outline">Time: {problem.timeComplexity}</Badge>
                         <Badge variant="outline">Space: {problem.spaceComplexity}</Badge>
@@ -550,8 +550,8 @@ export function DsaQuestionsPage() {
                       </div>
 
                       {problem.pairedArchitectureTitle && problem.pairedArchitectureId && (
-                        <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2 text-[11px]">
-                          <span className="truncate text-muted-foreground">
+                        <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2 text-[11px]">
+                          <span className="min-w-0 text-muted-foreground">
                             System class:{' '}
                             <span className="font-medium text-foreground">
                               {problem.pairedArchitectureTitle}

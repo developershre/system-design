@@ -357,7 +357,7 @@ export function NewDocumentPage() {
                       </div>
                     </div>
                   </CardHeader>
-                  <CardContent className="space-y-3">
+                  <CardContent className="space-y-3.5">
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       <div className="space-y-1">
                         <Label htmlFor="blank-doc-name" className="text-[11px]">
@@ -454,7 +454,7 @@ export function NewDocumentPage() {
                       </div>
                     </div>
                   </CardHeader>
-                  <CardContent className="space-y-2.5">
+                  <CardContent className="space-y-3.5">
                     <input
                       ref={jsonFileInputRef}
                       type="file"
@@ -662,7 +662,7 @@ export function NewDocumentPage() {
                         </CardDescription>
                       </CardHeader>
 
-                      <CardContent className="space-y-3">
+                      <CardContent className="space-y-4">
                         <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/30 p-2.5">
                           {previewNodes.map((node, index) => (
                             <div key={node.id} className="flex items-center gap-1">

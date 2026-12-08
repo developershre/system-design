@@ -280,7 +280,7 @@ export function SystemDesignCatalogPage() {
                       </CardDescription>
                     </CardHeader>
 
-                    <CardContent className="space-y-3">
+                    <CardContent className="space-y-4">
                       <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/30 p-2.5">
                         {previewNodes.map((node, index) => (
                           <div key={node.id} className="flex items-center gap-1">
@@ -309,8 +309,8 @@ export function SystemDesignCatalogPage() {
                       )}
 
                       {starter.pairedProblemId && starter.pairedProblemTitle && (
-                        <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-1.5 text-[11px]">
-                          <span className="truncate text-muted-foreground">
+                        <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-1.5 text-[11px]">
+                          <span className="min-w-0 text-muted-foreground">
                             Related DSA:{' '}
                             <span className="font-medium text-foreground">
                               {starter.pairedProblemTitle}
