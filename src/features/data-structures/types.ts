@@ -1,0 +1,160 @@
+export type DataStructureKind =
+  | 'array'
+  | 'linked_list'
+  | 'stack'
+  | 'queue'
+  | 'binary_tree'
+  | 'graph'
+  | 'hash_map'
+
+export type HighlightRole = 'active' | 'compare' | 'found' | 'inserted' | 'removed'
+
+export interface ArraySnapshot {
+  kind: 'array'
+  name: string
+  items: Array<string | number | boolean | null>
+  highlights: Record<number, HighlightRole>
+  pointers?: Record<string, number>
+}
+
+export interface LinkedListNodeSnap {
+  id: string
+  value: string | number | boolean | null
+  highlight?: HighlightRole
+}
+
+export interface LinkedListSnapshot {
+  kind: 'linked_list'
+  name: string
+  nodes: LinkedListNodeSnap[]
+}
+
+export interface StackSnapshot {
+  kind: 'stack'
+  name: string
+  items: Array<string | number | boolean | null>
+  highlightTop?: HighlightRole
+}
+
+export interface QueueSnapshot {
+  kind: 'queue'
+  name: string
+  items: Array<string | number | boolean | null>
+  highlightFront?: HighlightRole
+  highlightRear?: HighlightRole
+}
+
+export interface BinaryTreeNodeSnap {
+  id: string
+  value: number | string
+  leftId: string | null
+  rightId: string | null
+  highlight?: HighlightRole
+}
+
+export interface BinaryTreeSnapshot {
+  kind: 'binary_tree'
+  name: string
+  rootId: string | null
+  nodes: Record<string, BinaryTreeNodeSnap>
+  traversalOrder?: Array<number | string>
+}
+
+export interface GraphNodeSnap {
+  id: string
+  label: string
+  highlight?: HighlightRole
+}
+
+export interface GraphEdgeSnap {
+  from: string
+  to: string
+  weight?: number
+  directed: boolean
+  highlight?: HighlightRole
+}
+
+export interface GraphSnapshot {
+  kind: 'graph'
+  name: string
+  directed: boolean
+  nodes: GraphNodeSnap[]
+  edges: GraphEdgeSnap[]
+  traversalOrder?: string[]
+}
+
+export interface HashMapEntrySnap {
+  key: string
+  value: string | number | boolean | null
+  highlight?: HighlightRole
+}
+
+export interface HashMapSnapshot {
+  kind: 'hash_map'
+  name: string
+  capacity: number
+  buckets: HashMapEntrySnap[][]
+  lastHashedKey?: { key: string; bucket: number }
+}
+
+export type StructureSnapshot =
+  | ArraySnapshot
+  | LinkedListSnapshot
+  | StackSnapshot
+  | QueueSnapshot
+  | BinaryTreeSnapshot
+  | GraphSnapshot
+  | HashMapSnapshot
+
+export interface ExecutionStep {
+  index: number
+  line: number
+  label: string
+  structures: StructureSnapshot[]
+  logs: string[]
+}
+
+export interface ExecutionResult {
+  steps: ExecutionStep[]
+  logs: string[]
+  error: { message: string; line?: number } | null
+}
+
+export type DifficultyLevel = 'Easy' | 'Medium' | 'Hard'
+
+export type ProblemTopic =
+  | 'Arrays & Hashing'
+  | 'Two Pointers'
+  | 'Sliding Window'
+  | 'Stack & Queue'
+  | 'Binary Search'
+  | 'Linked List'
+  | 'Trees'
+  | 'Graphs'
+
+export interface DSProblem {
+  id: string
+  lcNumber: number
+  title: string
+  difficulty: DifficultyLevel
+  topic: ProblemTopic
+  kind: DataStructureKind
+  timeComplexity: string
+  spaceComplexity: string
+  description: string
+  exampleInput: string
+  exampleOutput: string
+  starterCode: string
+  solutionCode: string
+  pairedArchitectureId?: string
+  pairedArchitectureTitle?: string
+  pairedArchitectureWhy?: string
+}
+
+export interface DSPreset {
+  id: DataStructureKind
+  label: string
+  shortLabel: string
+  description: string
+  code: string
+}
