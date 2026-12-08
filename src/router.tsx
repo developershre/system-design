@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
-import { DataStructurePage } from '@/features/data-structures/components/DataStructurePage'
+import { DataStructurePage } from '@/features/data-structures'
 import { HomePage } from '@/features/home/components/HomePage'
 import { NewDocumentPage } from '@/features/home/components/NewDocumentPage'
 import { StudioPage } from '@/features/system-design'
