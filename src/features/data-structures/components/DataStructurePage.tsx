@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearch } from '@tanstack/react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import {
   Activity,
   ArrowRight,
@@ -11,11 +11,16 @@ import {
   Circle,
   Copy,
   Cpu,
+  FileCode2,
   Gauge,
+  Home,
   Layers,
+  Menu,
+  MoreHorizontal,
   Pause,
   Play,
   RotateCcw,
+  Search,
   Sparkles,
   Terminal,
   XCircle,
@@ -24,6 +29,14 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import {
   ContextMenu,
   ContextMenuCheckboxItem,
@@ -47,6 +60,29 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
+import { Input } from '@/components/ui/input'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Slider } from '@/components/ui/slider'
+import { Textarea } from '@/components/ui/textarea'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { StructureVisualizer } from '@/features/data-structures/components/StructureVisualizer'
 import {
   evaluateProblemCode,
@@ -58,12 +94,12 @@ import type {
   DifficultyLevel,
   EfficiencyVerdict,
 } from '@/features/data-structures/types'
-import { AppTopNav } from '@/features/home/components/AppTopNav'
 import { lessonKeyForProblem } from '@/features/learning/curriculum'
 import { useWorkspace } from '@/features/workspace/WorkspaceContext'
 import { cn } from 'cn'
 
 type CodeMode = 'solution' | 'starter'
+type CopyStatus = 'idle' | 'copied' | 'failed'
 
 const TOPIC_GROUPS = [
   'Arrays & Hashing',
@@ -148,6 +184,7 @@ function DataStructureWorkspace({
   initialProblem: DSProblem
   initialMode: CodeMode
 }) {
+  const navigate = useNavigate()
   const {
     completedLessonIds,
     toggleLessonComplete,
@@ -156,6 +193,9 @@ function DataStructureWorkspace({
 
   const [selectedProblemId, setSelectedProblemId] = useState<string>(initialProblem.id)
   const [codeMode, setCodeMode] = useState<CodeMode>(initialMode)
+  const [problemSearch, setProblemSearch] = useState('')
+  const [isProblemSheetOpen, setIsProblemSheetOpen] = useState(false)
+  const [isProblemSidebarCollapsed, setIsProblemSidebarCollapsed] = useState(false)
   const activeProblemIdx = useMemo(() => {
     const foundIdx = DS_PROBLEMS.findIndex((p) => p.id === selectedProblemId)
     return foundIdx >= 0 ? foundIdx : 0
@@ -176,8 +216,11 @@ function DataStructureWorkspace({
   const [isPlaying, setIsPlaying] = useState(false)
   const [liveAutoRun, setLiveAutoRun] = useState(true)
   const [speedMs, setSpeedMs] = useState<number>(600)
+  const [wordWrap, setWordWrap] = useState(false)
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle')
 
   const [showConsole, setShowConsole] = useState(false)
+  const [isEditorMenuOpen, setIsEditorMenuOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
   const [briefOpen, setBriefOpen] = useState(false)
 
@@ -200,6 +243,7 @@ function DataStructureWorkspace({
     setSelectedProblemId(problem.id)
     setCodeMode(mode)
     setCode(nextSource)
+    setCopyStatus('idle')
     const next = evaluateProblemCode(nextSource, problem)
     setEvaluation(next)
     setStepIndex(0)
@@ -252,6 +296,12 @@ function DataStructureWorkspace({
     }
   }
 
+  useEffect(() => {
+    if (gutterRef.current && textareaRef.current) {
+      gutterRef.current.scrollTop = textareaRef.current.scrollTop
+    }
+  }, [wordWrap])
+
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault()
@@ -271,59 +321,127 @@ function DataStructureWorkspace({
     }
   }
 
+  const handleCopyCode = () => {
+    if (typeof navigator === 'undefined' || !navigator.clipboard) {
+      setCopyStatus('failed')
+      return
+    }
+
+    void navigator.clipboard.writeText(code).then(
+      () => setCopyStatus('copied'),
+      () => setCopyStatus('failed'),
+    )
+  }
+
+  const handleChooseProblem = (problem: DSProblem) => {
+    if (problem.id !== selectedProblemId) {
+      loadProblem(problem, codeMode, true)
+    }
+    setIsProblemSheetOpen(false)
+  }
+
   return (
-    <div className="academy-page flex min-h-0 flex-1 flex-col text-foreground">
-      <AppTopNav />
+    <div className="academy-page flex min-h-0 flex-1 flex-col text-foreground md:flex-row">
+      <a
+        href="#academy-main"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-foreground"
+      >
+        Skip to editor
+      </a>
+      <aside
+        className={cn(
+          'hidden min-h-0 shrink-0 border-r border-border bg-card transition-[width] duration-200 motion-reduce:transition-none md:flex',
+          isProblemSidebarCollapsed ? 'w-14' : 'w-72',
+        )}
+      >
+        <ProblemNavigator
+          selectedProblemId={selectedProblemId}
+          search={problemSearch}
+          onSearchChange={setProblemSearch}
+          onSelect={handleChooseProblem}
+          onGoHome={() => void navigate({ to: '/' })}
+          collapsed={isProblemSidebarCollapsed}
+          onToggleCollapsed={() => setIsProblemSidebarCollapsed((collapsed) => !collapsed)}
+        />
+      </aside>
 
-      {/* Minimal Top Toolbar */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-4 py-2 md:px-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Select problem"
-            value={activeProblem.id}
-            onChange={(e) => {
-              const found = DS_PROBLEMS.find((p) => p.id === e.target.value)
-              if (found) loadProblem(found, codeMode, true)
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {/* Workspace Toolbar */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2 md:px-5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Sheet open={isProblemSheetOpen} onOpenChange={setIsProblemSheetOpen}>
+              <SheetTrigger
+                render={
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="max-w-56 gap-2 md:hidden"
+                  />
+                }
+              >
+                <Menu className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Problems</span>
+                <Badge variant="secondary" className="ml-auto font-mono text-[10px]">
+                  #{activeProblem.lcNumber}
+                </Badge>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-[min(88vw,20rem)] gap-0 p-0">
+                <SheetHeader className="sr-only">
+                  <SheetTitle>Choose a problem</SheetTitle>
+                </SheetHeader>
+                <ProblemNavigator
+                  selectedProblemId={selectedProblemId}
+                  search={problemSearch}
+                  onSearchChange={setProblemSearch}
+                  onSelect={handleChooseProblem}
+                  onGoHome={() => void navigate({ to: '/' })}
+                />
+              </SheetContent>
+            </Sheet>
+
+            <div className="hidden min-w-0 flex-1 items-center gap-2 md:flex">
+              <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
+                LC #{activeProblem.lcNumber}
+              </Badge>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-foreground">
+                  {activeProblem.title}
+                </p>
+                <p className="truncate text-[10px] text-muted-foreground">
+                  {activeProblem.topic}
+                </p>
+              </div>
+              <Badge
+                variant="outline"
+                className={cn(
+                  'hidden shrink-0 text-[10px] lg:inline-flex',
+                  difficultyBadgeClass(activeProblem.difficulty),
+                )}
+              >
+                {activeProblem.difficulty}
+              </Badge>
+            </div>
+
+          <ToggleGroup
+            aria-label="Code version"
+            value={[codeMode]}
+            onValueChange={(values) => {
+              const nextMode = values[values.length - 1] as CodeMode | undefined
+              if (nextMode) loadProblem(activeProblem, nextMode, nextMode === 'solution')
             }}
-            className="h-8 max-w-64 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground outline-none"
+            variant="outline"
+            size="sm"
+            spacing={0}
+            className="bg-muted/50 p-0.5"
           >
-            {TOPIC_GROUPS.map((topic) => (
-              <optgroup key={topic} label={topic}>
-                {DS_PROBLEMS.filter((p) => p.topic === topic).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    LC #{p.lcNumber} · {p.title}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-
-          <div className="flex items-center rounded-lg border border-border bg-muted/60 p-0.5">
-            <button
-              type="button"
-              onClick={() => loadProblem(activeProblem, 'starter', false)}
-              className={cn(
-                'rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors',
-                codeMode === 'starter'
-                  ? 'bg-card text-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
+            <ToggleGroupItem value="starter" className="h-7 px-2.5 text-[11px]">
               Starter
-            </button>
-            <button
-              type="button"
-              onClick={() => loadProblem(activeProblem, 'solution', true)}
-              className={cn(
-                'rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors',
-                codeMode === 'solution'
-                  ? 'bg-card text-foreground shadow-2xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
+            </ToggleGroupItem>
+            <ToggleGroupItem value="solution" className="h-7 px-2.5 text-[11px]">
               Solution
-            </button>
-          </div>
+            </ToggleGroupItem>
+          </ToggleGroup>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -419,78 +537,164 @@ function DataStructureWorkspace({
         id="academy-main"
         className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-12"
       >
-        {/* LEFT PANE: Simple Code Editor */}
-        <section
+        {/* LEFT PANE: Code Editor */}
+        <Card
+          role="region"
           aria-label="Code editor"
-          className="flex min-h-0 flex-col border-b border-border bg-card lg:col-span-5 lg:border-r lg:border-b-0"
+          className="w-full min-h-0 min-w-0 flex-col gap-0 rounded-none border-x-0 border-y-0 bg-card shadow-none lg:col-span-5 lg:border-r"
         >
-          <div className="flex shrink-0 items-center justify-between border-b border-border bg-muted/30 px-4 py-1.5 text-[11px]">
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'size-2 rounded-full',
-                  result.error ? 'bg-rose-500' : 'bg-emerald-500',
-                )}
-              />
-              <span className="font-mono font-medium text-foreground">script.js</span>
-              {activeExecLine && (
-                <span className="font-mono text-[10px] text-muted-foreground">
-                  · Line {activeExecLine}
-                </span>
-              )}
+          <CardHeader className="flex min-w-0 shrink-0 flex-row items-center justify-between gap-3 border-b border-border bg-muted/30 px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-primary">
+                <FileCode2 className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <CardTitle className="truncate font-mono text-xs font-semibold">
+                    {codeMode === 'starter' ? 'starter.js' : 'solution.js'}
+                  </CardTitle>
+                  {activeExecLine && (
+                    <Badge variant="outline" className="h-5 px-1.5 font-mono text-[9px]">
+                      Line {activeExecLine}
+                    </Badge>
+                  )}
+                </div>
+                <CardDescription className="mt-0.5 truncate text-[10px]">
+                  JavaScript · {lines.length} lines · {code.length} characters
+                </CardDescription>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setLiveAutoRun((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'size-1.5 rounded-full',
-                  liveAutoRun ? 'bg-emerald-500' : 'bg-muted-foreground/40',
-                )}
-              />
-              <span>{liveAutoRun ? 'Live on' : 'Live off'}</span>
-            </button>
-          </div>
 
-          <div className="relative flex min-h-0 flex-1 overflow-hidden bg-card font-mono text-[13px] leading-6">
-            <div
-              ref={gutterRef}
-              aria-hidden="true"
-              className="w-11 shrink-0 overflow-hidden border-r border-border bg-muted/20 py-3 pr-2 text-right text-xs leading-6 text-muted-foreground/65 select-none"
-            >
-              {lines.map((_, idx) => {
-                const lineNum = idx + 1
-                const isActiveLine = activeExecLine === lineNum
-                return (
-                  <div
-                    key={lineNum}
-                    className={cn(
-                      'pr-1.5 transition-colors',
-                      isActiveLine &&
-                        'border-r-2 border-emerald-500 bg-emerald-500/12 font-semibold text-emerald-700 dark:text-emerald-300',
-                    )}
+            <div className="flex shrink-0 items-center gap-1">
+              <Badge
+                variant={liveAutoRun ? 'secondary' : 'outline'}
+                className="hidden h-6 gap-1.5 px-2 font-mono text-[9px] sm:inline-flex"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    liveAutoRun ? 'bg-emerald-500' : 'bg-muted-foreground/40',
+                  )}
+                />
+                {liveAutoRun ? 'Live' : 'Manual'}
+              </Badge>
+              <DropdownMenu
+                open={isEditorMenuOpen}
+                onOpenChange={(open) => setIsEditorMenuOpen(open)}
+              >
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label="Editor menu"
+                      className="size-8"
+                    />
+                  }
+                >
+                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Editor actions</DropdownMenuLabel>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        runCode(code, true)
+                        setIsEditorMenuOpen(false)
+                      }}
+                    >
+                      <Play aria-hidden="true" />
+                      Run code
+                      <DropdownMenuShortcut>Ctrl+Enter</DropdownMenuShortcut>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        handleCopyCode()
+                        setIsEditorMenuOpen(false)
+                      }}
+                    >
+                      <Copy aria-hidden="true" />
+                      Copy code
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        loadProblem(activeProblem, codeMode, false)
+                        setIsEditorMenuOpen(false)
+                      }}
+                    >
+                      <RotateCcw aria-hidden="true" />
+                      Reset editor
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuCheckboxItem
+                    checked={liveAutoRun}
+                    onCheckedChange={setLiveAutoRun}
                   >
-                    {lineNum}
-                  </div>
-                )
-              })}
+                    Run as you type
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={wordWrap}
+                    onCheckedChange={setWordWrap}
+                  >
+                    Wrap lines (hide line numbers)
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={showConsole}
+                    onCheckedChange={setShowConsole}
+                  >
+                    Show console
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
+          </CardHeader>
 
-            <textarea
-              ref={textareaRef}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              onScroll={syncGutterScroll}
-              onKeyDown={handleEditorKeyDown}
-              spellCheck={false}
-              aria-label="Data structure JavaScript code"
-              className="h-full min-h-56 w-full flex-1 resize-none bg-transparent p-3 font-mono text-[13px] leading-6 text-foreground outline-none selection:bg-emerald-500/20"
-            />
-          </div>
+          <CardContent className="relative flex min-h-0 min-w-0 flex-1 p-0">
+            <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-card font-mono text-[13px] leading-6">
+              {!wordWrap && (
+                <div
+                  ref={gutterRef}
+                  aria-hidden="true"
+                  className="w-11 shrink-0 overflow-hidden border-r border-border bg-muted/20 py-3 pr-2 text-right text-xs leading-6 text-muted-foreground/65 select-none"
+                >
+                  {lines.map((_, idx) => {
+                    const lineNum = idx + 1
+                    const isActiveLine = activeExecLine === lineNum
+                    return (
+                      <div
+                        key={lineNum}
+                        className={cn(
+                          'pr-1.5 transition-colors',
+                          isActiveLine &&
+                            'border-r-2 border-emerald-500 bg-emerald-500/12 font-semibold text-emerald-700 dark:text-emerald-300',
+                        )}
+                      >
+                        {lineNum}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              <Textarea
+                ref={textareaRef}
+                value={code}
+                onChange={(e) => {
+                  setCopyStatus('idle')
+                  setCode(e.target.value)
+                }}
+                onScroll={syncGutterScroll}
+                onKeyDown={handleEditorKeyDown}
+                spellCheck={false}
+                wrap={wordWrap ? 'soft' : 'off'}
+                aria-label="Data structure JavaScript code"
+                className="field-sizing-fixed h-full min-h-0 min-w-0 w-full flex-1 resize-none rounded-none border-0 bg-transparent px-3 py-3 font-mono text-[13px] leading-6 text-foreground shadow-none outline-none selection:bg-emerald-500/20 focus-visible:border-0 focus-visible:ring-0"
+              />
+            </div>
+          </CardContent>
 
           {result.error && (
             <div role="alert" className="shrink-0 border-t border-border p-2.5">
@@ -525,14 +729,30 @@ function DataStructureWorkspace({
               </div>
             </div>
           )}
-        </section>
+          <CardFooter className="flex min-h-8 shrink-0 justify-between rounded-none border-t border-border bg-muted/20 px-3 py-1 text-[10px] text-muted-foreground">
+            <span className="font-mono">JavaScript</span>
+            <span className="flex items-center gap-3 font-mono">
+              {copyStatus !== 'idle' && (
+                <span
+                  role="status"
+                  className={copyStatus === 'failed' ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400'}
+                >
+                  {copyStatus === 'copied' ? 'Copied' : 'Copy failed'}
+                </span>
+              )}
+              <span>{lines.length} lines</span>
+              <span>{wordWrap ? 'Wrap on' : 'Wrap off'}</span>
+            </span>
+          </CardFooter>
+        </Card>
 
-        {/* RIGHT PANE: Pure Visualizer Canvas */}
-        <section
+        {/* RIGHT PANE: Visualizer Canvas */}
+        <Card
+          role="region"
           aria-label="Data structure visualizer"
-          className="relative flex min-h-0 flex-col bg-muted/20 lg:col-span-7"
+          className="relative w-full min-h-0 min-w-0 flex-col gap-0 rounded-none border-0 bg-muted/20 shadow-none lg:col-span-7"
         >
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card/90 px-4 py-2 backdrop-blur">
+          <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2 border-b border-border bg-card/90 px-4 py-2 backdrop-blur">
             <div className="flex min-w-0 items-center gap-2">
               <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
                 {result.steps.length > 0
@@ -544,10 +764,12 @@ function DataStructureWorkspace({
               </span>
             </div>
 
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant="outline"
               onClick={() => setStatsOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-2 py-0.5 font-mono text-[10.5px] text-muted-foreground transition-colors hover:text-foreground"
+              className="h-7 shrink-0 gap-1.5 px-2 font-mono text-[10.5px] text-muted-foreground"
             >
               <span
                 aria-hidden="true"
@@ -556,8 +778,8 @@ function DataStructureWorkspace({
               <span>{efficiency.estimatedTime}</span>
               <span>·</span>
               <span>{efficiency.ops} ops</span>
-            </button>
-          </div>
+            </Button>
+          </CardHeader>
 
           <ContextMenu>
             <ContextMenuTrigger className="relative min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
@@ -676,11 +898,7 @@ function DataStructureWorkspace({
 
               <ContextMenuGroup>
                 <ContextMenuItem
-                  onClick={() => {
-                    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-                      void navigator.clipboard.writeText(code)
-                    }
-                  }}
+                  onClick={handleCopyCode}
                 >
                   <Copy aria-hidden="true" />
                   <span>Copy Code</span>
@@ -690,7 +908,7 @@ function DataStructureWorkspace({
           </ContextMenu>
 
           {/* Minimal Step Scrubber */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-card/95 px-4 py-2 backdrop-blur">
+          <CardFooter className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-none border-t border-border bg-card/95 px-4 py-2 backdrop-blur">
             <div className="flex items-center gap-1">
               <Button
                 type="button"
@@ -745,39 +963,45 @@ function DataStructureWorkspace({
             </div>
 
             {result.steps.length > 1 && (
-              <input
-                type="range"
+              <Slider
                 min={0}
                 max={result.steps.length - 1}
-                value={stepIndex}
-                onChange={(e) => {
+                value={[stepIndex]}
+                onValueChange={(values) => {
                   setIsPlaying(false)
-                  setStepIndex(Number(e.target.value))
+                  setStepIndex(typeof values === 'number' ? values : (values[0] ?? 0))
                 }}
                 aria-label="Execution step timeline"
-                className="h-1.5 min-w-32 flex-1 cursor-pointer accent-emerald-500"
+                className="min-w-32 flex-1 px-2"
               />
             )}
 
-            <div className="flex items-center gap-0.5 rounded-lg border border-border bg-muted/60 p-0.5">
+            <ToggleGroup
+              aria-label="Playback speed"
+              value={[String(speedMs)]}
+              onValueChange={(values) => {
+                const nextSpeed = Number(values[values.length - 1])
+                if (SPEED_OPTIONS.some((option) => option.ms === nextSpeed)) {
+                  setSpeedMs(nextSpeed)
+                }
+              }}
+              variant="outline"
+              size="sm"
+              spacing={0}
+              className="bg-muted/50 p-0.5"
+            >
               {SPEED_OPTIONS.map((opt) => (
-                <button
+                <ToggleGroupItem
                   key={opt.label}
-                  type="button"
-                  onClick={() => setSpeedMs(opt.ms)}
-                  className={cn(
-                    'rounded-md px-2 py-0.5 font-mono text-[10.5px] transition-colors',
-                    speedMs === opt.ms
-                      ? 'bg-card font-semibold text-foreground shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
+                  value={String(opt.ms)}
+                  className="h-7 px-2 font-mono text-[10.5px]"
                 >
                   {opt.label}
-                </button>
+                </ToggleGroupItem>
               ))}
-            </div>
-          </div>
-        </section>
+            </ToggleGroup>
+          </CardFooter>
+        </Card>
       </div>
 
       {/* On-Demand Problem Brief Dialog */}
@@ -810,29 +1034,34 @@ function DataStructureWorkspace({
               <Badge variant="outline">Target Space: {activeProblem.spaceComplexity}</Badge>
             </div>
 
-            <div className="space-y-1.5 rounded-xl border border-border bg-muted/30 p-3 font-mono text-[11px]">
-              <div>
-                <span className="font-semibold text-foreground">Input: </span>
-                <span className="text-muted-foreground">{activeProblem.exampleInput}</span>
-              </div>
-              <div>
-                <span className="font-semibold text-foreground">Output: </span>
-                <span className="text-muted-foreground">{activeProblem.exampleOutput}</span>
-              </div>
-            </div>
+            <Card size="sm" className="gap-0 rounded-xl bg-muted/30 p-3 font-mono text-[11px] shadow-none">
+              <CardContent className="space-y-1.5 p-0">
+                <div>
+                  <span className="font-semibold text-foreground">Input: </span>
+                  <span className="text-muted-foreground">{activeProblem.exampleInput}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-foreground">Output: </span>
+                  <span className="text-muted-foreground">{activeProblem.exampleOutput}</span>
+                </div>
+              </CardContent>
+            </Card>
 
             {activeProblem.pairedArchitectureId && activeProblem.pairedArchitectureTitle && (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 p-3">
-                <div className="min-w-0">
-                  <div className="font-semibold text-foreground">
+              <Card
+                size="sm"
+                className="flex-row items-center justify-between gap-3 rounded-xl bg-muted/20 p-3 shadow-none"
+              >
+                <CardContent className="min-w-0 p-0">
+                  <CardTitle className="text-xs font-semibold">
                     Paired 3D Lab: {activeProblem.pairedArchitectureTitle}
-                  </div>
+                  </CardTitle>
                   {activeProblem.pairedArchitectureWhy && (
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    <CardDescription className="mt-0.5 text-[11px]">
                       {activeProblem.pairedArchitectureWhy}
-                    </p>
+                    </CardDescription>
                   )}
-                </div>
+                </CardContent>
                 <Button
                   type="button"
                   size="xs"
@@ -847,7 +1076,7 @@ function DataStructureWorkspace({
                   <span>Open</span>
                   <ArrowUpRight className="size-3" aria-hidden="true" />
                 </Button>
-              </div>
+              </Card>
             )}
           </div>
 
@@ -897,86 +1126,96 @@ function DataStructureWorkspace({
 
           <div className="space-y-4 text-xs">
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="rounded-xl border border-border bg-muted/25 p-3">
-                <div className="flex items-center justify-between text-[10.5px] text-muted-foreground">
-                  <span>Runtime</span>
-                  <Zap className="size-3 text-amber-500" aria-hidden="true" />
-                </div>
-                <div className="mt-1 font-mono text-sm font-bold tabular-nums text-foreground">
-                  {efficiency.ops.toLocaleString()} ops
-                </div>
-                <div className="font-mono text-[10px] text-muted-foreground">
-                  {efficiency.durationMs.toFixed(2)} ms
-                </div>
-              </div>
+              <Card size="sm" className="gap-1 rounded-xl bg-muted/25 p-3 shadow-none">
+                <CardContent className="p-0">
+                  <div className="flex items-center justify-between text-[10.5px] text-muted-foreground">
+                    <span>Runtime</span>
+                    <Zap className="size-3 text-amber-500" aria-hidden="true" />
+                  </div>
+                  <div className="mt-1 font-mono text-sm font-bold tabular-nums text-foreground">
+                    {efficiency.ops.toLocaleString()} ops
+                  </div>
+                  <div className="font-mono text-[10px] text-muted-foreground">
+                    {efficiency.durationMs.toFixed(2)} ms
+                  </div>
+                </CardContent>
+              </Card>
 
-              <div className="rounded-xl border border-border bg-muted/25 p-3">
-                <div className="flex items-center justify-between text-[10.5px] text-muted-foreground">
-                  <span>Accesses</span>
-                  <Activity className="size-3 text-sky-500" aria-hidden="true" />
-                </div>
-                <div className="mt-1 font-mono text-sm font-bold tabular-nums text-foreground">
-                  {efficiency.reads}R · {efficiency.writes}W
-                </div>
-                <div className="font-mono text-[10px] text-muted-foreground">
-                  {efficiency.comparisons} cmp
-                </div>
-              </div>
+              <Card size="sm" className="gap-1 rounded-xl bg-muted/25 p-3 shadow-none">
+                <CardContent className="p-0">
+                  <div className="flex items-center justify-between text-[10.5px] text-muted-foreground">
+                    <span>Accesses</span>
+                    <Activity className="size-3 text-sky-500" aria-hidden="true" />
+                  </div>
+                  <div className="mt-1 font-mono text-sm font-bold tabular-nums text-foreground">
+                    {efficiency.reads}R · {efficiency.writes}W
+                  </div>
+                  <div className="font-mono text-[10px] text-muted-foreground">
+                    {efficiency.comparisons} cmp
+                  </div>
+                </CardContent>
+              </Card>
 
-              <div className="rounded-xl border border-border bg-muted/25 p-3">
-                <div className="flex items-center justify-between text-[10.5px] text-muted-foreground">
-                  <span>Memory</span>
-                  <Cpu className="size-3 text-indigo-500" aria-hidden="true" />
-                </div>
-                <div className="mt-1 font-mono text-sm font-bold tabular-nums text-foreground">
-                  {efficiency.maxAuxItems} items
-                </div>
-                <div className="font-mono text-[10px] text-muted-foreground">
-                  depth {efficiency.maxCallDepth}
-                </div>
-              </div>
+              <Card size="sm" className="gap-1 rounded-xl bg-muted/25 p-3 shadow-none">
+                <CardContent className="p-0">
+                  <div className="flex items-center justify-between text-[10.5px] text-muted-foreground">
+                    <span>Memory</span>
+                    <Cpu className="size-3 text-indigo-500" aria-hidden="true" />
+                  </div>
+                  <div className="mt-1 font-mono text-sm font-bold tabular-nums text-foreground">
+                    {efficiency.maxAuxItems} items
+                  </div>
+                  <div className="font-mono text-[10px] text-muted-foreground">
+                    depth {efficiency.maxCallDepth}
+                  </div>
+                </CardContent>
+              </Card>
 
-              <div className="rounded-xl border border-border bg-muted/25 p-3">
-                <div className="text-[10.5px] text-muted-foreground">Complexity</div>
-                <div className="mt-1 font-mono text-sm font-bold text-foreground">
-                  {efficiency.estimatedTime}
-                </div>
-                <div className="font-mono text-[10px] text-muted-foreground">
-                  Space {efficiency.estimatedSpace}
-                </div>
-              </div>
+              <Card size="sm" className="gap-1 rounded-xl bg-muted/25 p-3 shadow-none">
+                <CardContent className="p-0">
+                  <div className="text-[10.5px] text-muted-foreground">Complexity</div>
+                  <div className="mt-1 font-mono text-sm font-bold text-foreground">
+                    {efficiency.estimatedTime}
+                  </div>
+                  <div className="font-mono text-[10px] text-muted-foreground">
+                    Space {efficiency.estimatedSpace}
+                  </div>
+                </CardContent>
+              </Card>
             </div>
 
             {efficiency.scalingSeries.length >= 2 && (
-              <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3">
-                <div className="flex items-center justify-between text-[11px] font-medium">
-                  <span>Empirical Scaling (Ops vs Input Size N)</span>
-                  <span className="font-mono text-muted-foreground">
-                    Target: {activeProblem.timeComplexity}
-                  </span>
-                </div>
-                <div className="flex h-16 items-end gap-3 pt-2">
-                  {efficiency.scalingSeries.map((pt) => {
-                    const heightPct = Math.max(16, Math.round((pt.ops / maxScaledOps) * 100))
-                    return (
-                      <div key={pt.n} className="flex flex-1 flex-col items-center gap-1">
-                        <span className="font-mono text-[10px] text-muted-foreground">
-                          {pt.ops}
-                        </span>
-                        <div className="flex h-8 w-full items-end">
-                          <div
-                            style={{ height: `${heightPct}%` }}
-                            className="w-full rounded-t bg-emerald-500/80"
-                          />
+              <Card size="sm" className="gap-2 rounded-xl bg-muted/20 p-3 shadow-none">
+                <CardContent className="space-y-2 p-0">
+                  <div className="flex items-center justify-between text-[11px] font-medium">
+                    <span>Empirical Scaling (Ops vs Input Size N)</span>
+                    <span className="font-mono text-muted-foreground">
+                      Target: {activeProblem.timeComplexity}
+                    </span>
+                  </div>
+                  <div className="flex h-16 items-end gap-3 pt-2">
+                    {efficiency.scalingSeries.map((pt) => {
+                      const heightPct = Math.max(16, Math.round((pt.ops / maxScaledOps) * 100))
+                      return (
+                        <div key={pt.n} className="flex flex-1 flex-col items-center gap-1">
+                          <span className="font-mono text-[10px] text-muted-foreground">
+                            {pt.ops}
+                          </span>
+                          <div className="flex h-8 w-full items-end">
+                            <div
+                              style={{ height: `${heightPct}%` }}
+                              className="w-full rounded-t bg-emerald-500/80"
+                            />
+                          </div>
+                          <span className="font-mono text-[10px] font-medium text-foreground">
+                            N={pt.n}
+                          </span>
                         </div>
-                        <span className="font-mono text-[10px] font-medium text-foreground">
-                          N={pt.n}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
+                      )
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
             )}
 
             {efficiency.testResults.length > 0 && (
@@ -989,31 +1228,34 @@ function DataStructureWorkspace({
                 </div>
                 <div className="space-y-1.5">
                   {efficiency.testResults.map((t) => (
-                    <div
+                    <Card
                       key={t.label}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 font-mono text-[11px]"
+                      size="sm"
+                      className="flex-row items-center justify-between gap-2 rounded-lg bg-card p-2 font-mono text-[11px] shadow-none"
                     >
-                      <div className="flex min-w-0 items-center gap-2">
+                      <CardContent className="flex min-w-0 items-center gap-2 p-0">
                         {t.passed ? (
                           <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
                         ) : (
                           <XCircle className="size-3.5 shrink-0 text-rose-500" aria-hidden="true" />
                         )}
                         <span className="truncate text-foreground">{t.label}</span>
-                      </div>
+                      </CardContent>
                       <span className="shrink-0 text-muted-foreground">
                         {t.actual} (exp {t.expected})
                       </span>
-                    </div>
+                    </Card>
                   ))}
                 </div>
               </div>
             )}
 
             {efficiency.tip && (
-              <div className="rounded-xl border border-border bg-muted/30 px-3 py-2 font-mono text-[11px] text-muted-foreground">
-                Tip: {efficiency.tip}
-              </div>
+              <Card size="sm" className="gap-0 rounded-xl bg-muted/30 px-3 py-2 shadow-none">
+                <CardContent className="p-0 font-mono text-[11px] text-muted-foreground">
+                  Tip: {efficiency.tip}
+                </CardContent>
+              </Card>
             )}
           </div>
 
@@ -1024,6 +1266,199 @@ function DataStructureWorkspace({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      </main>
+    </div>
+  )
+}
+
+function ProblemNavigator({
+  selectedProblemId,
+  search,
+  onSearchChange,
+  onSelect,
+  onGoHome,
+  collapsed = false,
+  onToggleCollapsed,
+}: {
+  selectedProblemId: string
+  search: string
+  onSearchChange: (value: string) => void
+  onSelect: (problem: DSProblem) => void
+  onGoHome: () => void
+  collapsed?: boolean
+  onToggleCollapsed?: () => void
+}) {
+  const query = search.trim().toLowerCase()
+  const matches = DS_PROBLEMS.filter((problem) => {
+    if (!query) return true
+    return [
+      problem.id,
+      problem.title,
+      problem.topic,
+      problem.difficulty,
+      String(problem.lcNumber),
+    ].some((value) => value.toLowerCase().includes(query))
+  })
+
+  return (
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      <header
+        className={cn(
+          'border-b border-border',
+          collapsed ? 'px-2 py-3' : 'space-y-4 px-3 py-4',
+        )}
+      >
+        <div
+          className={cn(
+            'flex',
+            collapsed ? 'flex-col items-center gap-2' : 'items-center gap-2.5',
+          )}
+        >
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="outline"
+            onClick={onGoHome}
+            aria-label="Go to home"
+            className="size-8 shrink-0"
+          >
+            <Home className="size-4" aria-hidden="true" />
+          </Button>
+          {!collapsed && (
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <h1 className="font-heading text-sm font-semibold">Problems</h1>
+                <Badge variant="secondary" className="font-mono text-[10px]">
+                  {matches.length}/{DS_PROBLEMS.length}
+                </Badge>
+              </div>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Choose a challenge to load.
+              </p>
+            </div>
+          )}
+          {onToggleCollapsed && (
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              onClick={onToggleCollapsed}
+              aria-label={
+                collapsed ? 'Expand problem navigator' : 'Collapse problem navigator'
+              }
+              aria-expanded={!collapsed}
+              className="size-8 shrink-0"
+            >
+              {collapsed ? (
+                <ChevronRight className="size-4" aria-hidden="true" />
+              ) : (
+                <ChevronLeft className="size-4" aria-hidden="true" />
+              )}
+            </Button>
+          )}
+        </div>
+
+        {!collapsed && (
+          <label className="grid gap-1.5">
+            <span className="text-[11px] font-medium text-foreground">Find a problem</span>
+            <span className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                value={search}
+                onChange={(event) => onSearchChange(event.target.value)}
+                placeholder="Search title, topic, or ID"
+                className="h-9 pl-8 text-xs"
+              />
+            </span>
+          </label>
+        )}
+      </header>
+
+      {!collapsed && <ScrollArea className="min-h-0 flex-1">
+        <nav aria-label="Problems by topic" className="space-y-4 p-3">
+          {TOPIC_GROUPS.map((topic) => {
+            const topicProblems = matches.filter((problem) => problem.topic === topic)
+            if (topicProblems.length === 0) return null
+
+            return (
+              <section key={topic} aria-label={topic} className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 px-2">
+                  <h2 className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                    {topic}
+                  </h2>
+                  <span className="font-mono text-[10px] text-muted-foreground/75">
+                    {topicProblems.length}
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  {topicProblems.map((problem) => {
+                    const isSelected = problem.id === selectedProblemId
+                    return (
+                      <Button
+                        key={problem.id}
+                        type="button"
+                        size="sm"
+                        variant={isSelected ? 'secondary' : 'ghost'}
+                        aria-current={isSelected ? 'page' : undefined}
+                        aria-pressed={isSelected}
+                        onClick={() => onSelect(problem)}
+                        className={cn(
+                          'h-auto min-h-13 w-full justify-start gap-2.5 px-2.5 py-2 text-left',
+                          isSelected && 'ring-1 ring-primary/20',
+                        )}
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                          <span className="flex max-w-full items-center gap-1.5">
+                            <Badge
+                              variant="outline"
+                              className="shrink-0 font-mono text-[9px]"
+                            >
+                              LC #{problem.lcNumber}
+                            </Badge>
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'shrink-0 text-[9px]',
+                                difficultyBadgeClass(problem.difficulty),
+                              )}
+                            >
+                              {problem.difficulty}
+                            </Badge>
+                          </span>
+                          <span className="line-clamp-2 text-xs leading-snug text-foreground">
+                            {problem.title}
+                          </span>
+                        </span>
+                        {isSelected && (
+                          <CheckCircle2
+                            className="size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </Button>
+                    )
+                  })}
+                </div>
+              </section>
+            )
+          })}
+
+          {matches.length === 0 && (
+            <Card size="sm" className="border-dashed bg-muted/20 shadow-none">
+              <CardContent className="flex flex-col items-center gap-2 py-6 text-center">
+                <Search className="size-4 text-muted-foreground" aria-hidden="true" />
+                <p className="text-xs font-medium text-foreground">No problems found</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Try a title, topic, difficulty, or LeetCode ID.
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </nav>
+      </ScrollArea>}
     </div>
   )
 }
