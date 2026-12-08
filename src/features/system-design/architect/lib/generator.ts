@@ -395,12 +395,8 @@ export function synthesizeLocalArchitecture(
 
   const levelLabel = DETAIL_LEVEL_META[detailLevel].label
   return {
-<<<<<<< HEAD:src/features/system-design/architect/lib/generator.ts
-    summary: `Synthesized a ${levelLabel} closed-loop architecture (${components.length} components) with explicit response/push paths back to the User App. Add OPENROUTER_API_KEY in .env with npm run dev for live OpenRouter free-model generation.`,
+    summary: `Synthesized a ${levelLabel} closed-loop architecture (${components.length} components) with explicit response/push paths back to the User App. Add OPENROUTER_API_KEY (or GEMINI_API_KEY) in .env with npm run dev for live AI generation.`,
     clientOutput,
-=======
-    summary: `Synthesized a ${levelLabel} architecture tailored to your prompt (${components.length} components) while no backend /api/generate server was attached. Add OPENROUTER_API_KEY in .env with npm run dev for live AI generation.`,
->>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/lib/generator.ts
     flow: [
       'User App sends requests cleanly through edge caching and API Gateway security.',
       'Backend compute processes requests using Fast Memory Cache before querying the database.',
@@ -529,6 +525,21 @@ export async function generateDesign(
 
 export function createNodeId(type: ModuleType): string {
   return `${type}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+export function exportToMermaid(nodes: DesignNode[], edges: DesignEdge[]): string {
+  const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_]/g, '_')
+  const safeLabel = (text: string) => text.replace(/"/g, "'")
+
+  const lines = ['flowchart LR']
+  for (const node of nodes) {
+    lines.push(`  ${safeId(node.id)}["${safeLabel(node.name)}"]`)
+  }
+  for (const edge of edges) {
+    const labelPart = edge.label ? `|"${safeLabel(edge.label)}"|` : ''
+    lines.push(`  ${safeId(edge.from)} -->${labelPart} ${safeId(edge.to)}`)
+  }
+  return lines.join('\n')
 }
 
 export interface SanitizedWorkspace {

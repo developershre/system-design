@@ -70,9 +70,11 @@ export function TrafficLoadControl({
   }
 
   return (
-    <Card className="inline-flex flex-row items-center gap-1.5 rounded-xl border border-border/80 bg-card/85 p-1 shadow-xs backdrop-blur-md">
+    <Card className="inline-flex flex-row items-center gap-1.5 rounded-xl border border-border/80 bg-card/95 p-1 shadow-sm backdrop-blur-md">
       <span className="inline-flex items-center gap-1 pl-1.5 font-mono text-[10.5px] font-medium text-muted-foreground">
-        <Gauge className="size-3.5 text-primary" />
+        <span className="inline-flex size-5 items-center justify-center rounded-md bg-primary/10 text-primary">
+          <Gauge className="size-3.5" />
+        </span>
         <span className="hidden xl:inline">Load</span>
       </span>
 

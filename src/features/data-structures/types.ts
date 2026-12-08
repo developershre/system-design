@@ -114,10 +114,62 @@ export interface ExecutionStep {
   logs: string[]
 }
 
+export interface ExecutionMetrics {
+  ops: number
+  comparisons: number
+  reads: number
+  writes: number
+  allocations: number
+  maxAuxItems: number
+  maxCallDepth: number
+  durationMs: number
+  maxLoopDepth: number
+  detectedFunctions: string[]
+  returnValue?: unknown
+}
+
 export interface ExecutionResult {
   steps: ExecutionStep[]
   logs: string[]
   error: { message: string; line?: number } | null
+  metrics?: ExecutionMetrics
+}
+
+export interface ScalingSample {
+  n: number
+  ops: number
+  durationMs: number
+}
+
+export interface TestCaseResult {
+  label: string
+  passed: boolean
+  actual: string
+  expected: string
+}
+
+export type EfficiencyVerdict = 'Optimal' | 'Good' | 'Suboptimal' | 'Incomplete' | 'Error'
+
+export interface EfficiencyReport {
+  score: number
+  verdict: EfficiencyVerdict
+  estimatedTime: string
+  estimatedSpace: string
+  targetTime: string
+  targetSpace: string
+  summary: string
+  tip?: string
+  ops: number
+  comparisons: number
+  reads: number
+  writes: number
+  maxAuxItems: number
+  maxCallDepth: number
+  durationMs: number
+  scalingSeries: ScalingSample[]
+  testResults: TestCaseResult[]
+  outputSummary: string
+  autoInvokedFn?: string
 }
 
 export type DifficultyLevel = 'Easy' | 'Medium' | 'Hard'

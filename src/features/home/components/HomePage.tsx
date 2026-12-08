@@ -1,24 +1,23 @@
 import { useMemo, useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
   ArrowUpDown,
-  BookOpen,
+  Box,
   CheckCircle2,
-  Clock,
+  Circle,
   Code2,
   Copy,
+  Eye,
   FilePlus2,
   FolderOpen,
-  GraduationCap,
-  Layers,
   LayoutGrid,
-  Play,
   Search,
   Sparkles,
   Table2,
+  X,
 } from 'lucide-react'
 import {
   columnFilteringFeature,
@@ -46,21 +45,72 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
-import { STARTER_PROMPTS } from '@/features/system-design/architect/lib/generator'
-import { IsometricNodeGraphic } from '@/features/system-design/canvas/components/IsometricNodeGraphic'
-import { ModuleSvgIcon } from '@/features/system-design/catalog/components/ModuleSvgIcon'
-import { MODULE_MAP } from '@/features/system-design/catalog/lib/modules'
-import { DS_PROBLEMS } from '@/features/data-structures/lib/presets'
-import { AppTopNav } from '@/features/home/components/AppTopNav'
-import { BrandLogo } from '@/features/layout/components/BrandLogo'
 import {
-  COURSE_TRACKS,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { DS_PROBLEMS } from '@/features/data-structures/lib/presets'
+import type { DifficultyLevel, ProblemTopic } from '@/features/data-structures/types'
+import {
+  BlueprintContextMenu,
+  DsaProblemContextMenu,
+  SandboxFileContextMenu,
+} from '@/features/home/components/AcademyContextMenus'
+import { AcademyFooter } from '@/features/home/components/AcademyFooter'
+import { AppTopNav } from '@/features/home/components/AppTopNav'
+import { SamplePreviewDialog } from '@/features/home/components/SamplePreviewDialog'
+import {
   lessonKeyForArch,
   lessonKeyForProblem,
 } from '@/features/learning/curriculum'
+import {
+  type SampleCategory,
+  type StarterPromptIdea,
+} from '@/features/system-design/architect/lib/generator'
+import { ModuleSvgIcon } from '@/features/system-design/catalog/components/ModuleSvgIcon'
+import { MODULE_MAP } from '@/features/system-design/catalog/lib/modules'
 import { useWorkspace } from '@/features/workspace/WorkspaceContext'
+import { useSamplePreviewsQuery } from '@/features/workspace/queries/useWorkspaceQueries'
 import type { ArchitectureFile } from '@/types/design'
 import { cn } from 'cn'
+
+export type DashboardTrack = 'system-design' | 'dsa'
+
+const SAMPLE_CATEGORIES: Array<'All' | SampleCategory> = [
+  'All',
+  'Social & Realtime',
+  'Cloud & Infrastructure',
+  'AI & Automation',
+  'Commerce & FinTech',
+  'Media & Streaming',
+]
+
+const PROBLEM_TOPICS: Array<'All' | ProblemTopic> = [
+  'All',
+  'Arrays & Hashing',
+  'Two Pointers',
+  'Sliding Window',
+  'Stack & Queue',
+  'Binary Search',
+  'Linked List',
+  'Trees',
+  'Graphs',
+]
+
+function difficultyBadgeClass(level: DifficultyLevel): string {
+  switch (level) {
+    case 'Easy':
+      return 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+    case 'Medium':
+      return 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+    case 'Hard':
+      return 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+  }
+}
 
 function formatUpdatedAt(timestamp: number): string {
   const diffSec = Math.max(0, Math.round((Date.now() - timestamp) / 1000))
@@ -155,7 +205,9 @@ const fileTableColumns = fileTableHelper.columns([
     header: 'Updated',
     sortFn: 'basic',
     cell: (info) => (
-      <span className="text-muted-foreground">{formatUpdatedAt(info.getValue())}</span>
+      <span className="font-mono text-[11px] text-muted-foreground">
+        {formatUpdatedAt(info.getValue())}
+      </span>
     ),
   }),
   fileTableHelper.display({
@@ -164,15 +216,16 @@ const fileTableColumns = fileTableHelper.columns([
     cell: (info) => {
       const row = info.row.original
       return (
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-1.5">
           <Button
             type="button"
             size="icon-xs"
             variant="ghost"
+            aria-label={`Duplicate ${row.name}`}
             title="Duplicate"
             onClick={() => info.table.options.meta?.onDuplicateFile(row.id)}
           >
-            <Copy className="size-3.5" />
+            <Copy className="size-3.5" aria-hidden="true" />
           </Button>
           <Button
             type="button"
@@ -182,7 +235,7 @@ const fileTableColumns = fileTableHelper.columns([
             className="gap-1 text-[11px]"
           >
             Open
-            <ArrowRight className="size-3" />
+            <ArrowRight className="size-3" aria-hidden="true" />
           </Button>
         </div>
       )
@@ -190,61 +243,90 @@ const fileTableColumns = fileTableHelper.columns([
   }),
 ])
 
-function findNextUpModule(completedIds: string[]) {
-  const completed = new Set(completedIds)
-  for (const track of COURSE_TRACKS) {
-    for (const mod of track.modules) {
-      const archDone = completed.has(lessonKeyForArch(mod.architectureId))
-      const dsDone = completed.has(lessonKeyForProblem(mod.problemId))
-      if (!archDone || !dsDone) {
-        return { track, mod }
-      }
-    }
-  }
-  return { track: COURSE_TRACKS[0], mod: COURSE_TRACKS[0].modules[0] }
-}
-
 /**
- * Interactive Course / Academy Homepage featuring structured curriculum tracks,
- * overall student progress, next-up interactive lab card, and personal sandbox notebooks.
+ * Interactive Dashboard (`/`) where users choose between System Design and DSA,
+ * browse matching blueprints or questions, and jump into dedicated pages.
  */
 export function HomePage() {
+  const navigate = useNavigate()
+  const searchParams = useSearch({ strict: false }) as { track?: string }
+  const activeTrack: DashboardTrack =
+    searchParams.track === 'dsa' ? 'dsa' : 'system-design'
+
   const {
     allFiles,
     folders,
     activeFile,
     completedLessonIds,
+    toggleLessonComplete,
+    markLessonComplete,
     openFileInStudio,
     handleDuplicateFile,
+    handleDeleteFile,
     createSampleAndOpen,
     openArchitectInStudio,
   } = useWorkspace()
 
+  // System Design Dashboard filters
+  const [archSearch, setArchSearch] = useState('')
+  const [archCategory, setArchCategory] = useState<'All' | SampleCategory>('All')
+  const [inspectedSample, setInspectedSample] = useState<StarterPromptIdea | null>(null)
+
+  // DSA Dashboard filters
+  const [dsaSearch, setDsaSearch] = useState('')
+  const [dsaTopic, setDsaTopic] = useState<'All' | ProblemTopic>('All')
+  const [dsaDifficulty, setDsaDifficulty] = useState<'All' | DifficultyLevel>('All')
+
+  // Notebooks filters
   const [docView, setDocView] = useState<'cards' | 'table'>('cards')
   const [docSearch, setDocSearch] = useState('')
   const [docSorting, setDocSorting] = useState<SortingState>([
     { id: 'updatedAt', desc: true },
   ])
 
+  const { data: sampleEntries = [] } = useSamplePreviewsQuery('mid')
   const completedSet = useMemo(() => new Set(completedLessonIds), [completedLessonIds])
-  const totalLessons = STARTER_PROMPTS.length + DS_PROBLEMS.length
-  const completedCount = completedLessonIds.length
-  const progressPct = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0
 
-  const starterById = useMemo(
-    () => new Map(STARTER_PROMPTS.map((s) => [s.id, s])),
-    [],
-  )
-  const problemById = useMemo(
-    () => new Map(DS_PROBLEMS.map((p) => [p.id, p])),
-    [],
-  )
+  const archDoneCount = sampleEntries.filter((e) =>
+    completedSet.has(lessonKeyForArch(e.starter.id)),
+  ).length
+  const archPct =
+    sampleEntries.length > 0 ? Math.round((archDoneCount / sampleEntries.length) * 100) : 0
 
-  // Pick next incomplete module for the "Resume Next Class" hero card
-  const nextUpModule = findNextUpModule(completedLessonIds)
+  const dsaDoneCount = DS_PROBLEMS.filter((p) =>
+    completedSet.has(lessonKeyForProblem(p.id)),
+  ).length
+  const dsaPct =
+    DS_PROBLEMS.length > 0 ? Math.round((dsaDoneCount / DS_PROBLEMS.length) * 100) : 0
 
-  const nextArch = starterById.get(nextUpModule.mod.architectureId)
-  const nextProblem = problemById.get(nextUpModule.mod.problemId)
+  const filteredSamples = useMemo(() => {
+    const q = archSearch.trim().toLowerCase()
+    return sampleEntries.filter(({ starter }) => {
+      if (archCategory !== 'All' && starter.category !== archCategory) return false
+      if (!q) return true
+      return (
+        starter.title.toLowerCase().includes(q) ||
+        starter.tagline.toLowerCase().includes(q) ||
+        starter.category.toLowerCase().includes(q) ||
+        starter.tags.some((t) => t.toLowerCase().includes(q))
+      )
+    })
+  }, [sampleEntries, archSearch, archCategory])
+
+  const filteredProblems = useMemo(() => {
+    const q = dsaSearch.trim().toLowerCase()
+    return DS_PROBLEMS.filter((p) => {
+      if (dsaTopic !== 'All' && p.topic !== dsaTopic) return false
+      if (dsaDifficulty !== 'All' && p.difficulty !== dsaDifficulty) return false
+      if (!q) return true
+      return (
+        p.title.toLowerCase().includes(q) ||
+        p.topic.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        String(p.lcNumber).includes(q)
+      )
+    })
+  }, [dsaSearch, dsaTopic, dsaDifficulty])
 
   const folderNameById = useMemo(
     () => new Map(folders.map((folder) => [folder.id, folder.name])),
@@ -295,355 +377,673 @@ export function HomePage() {
     },
   })
 
+  const selectTrack = (track: DashboardTrack) => {
+    void navigate({
+      to: '/',
+      search: track === 'system-design' ? {} : { track },
+    })
+  }
+
+  const openArchLab = (starterId: string, defaultRps: number) => {
+    markLessonComplete(lessonKeyForArch(starterId))
+    createSampleAndOpen(starterId, 'mid', defaultRps)
+  }
+
   return (
     <div className="academy-page flex min-h-0 flex-1 flex-col text-foreground">
       <AppTopNav />
 
-      <main className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[88rem] flex-col gap-16 px-4 py-8 md:px-8 md:py-12">
-          {/* Online Academy Hero + Resume Learning Card */}
-          <section className="academy-hero grid items-center gap-8 p-5 md:p-8 lg:grid-cols-12 lg:gap-10 lg:p-10">
-            <div className="space-y-5 lg:col-span-6">
-              <Badge variant="outline" className="gap-1.5 border-primary/20 bg-primary/5 px-2.5 py-1 text-[11px] font-medium">
-                <GraduationCap className="size-3.5 text-primary" />
-                A hands-on systems engineering academy
-              </Badge>
-
-              <h1 className="academy-title font-heading text-foreground">
-                Learn the systems behind the code.
-              </h1>
-
-              <p className="academy-copy text-muted-foreground">
-                Build a clear mental model of distributed systems and data structures with guided
-                lessons, runnable code, and visual, step-by-step experiments.
-              </p>
-
-              {/* Academy Metric Tiles */}
-              <div className="grid grid-cols-3 gap-3 pt-1">
-                <div className="rounded-xl border border-border/80 bg-card/75 px-3.5 py-3 shadow-sm">
-                  <div className="font-heading text-lg font-semibold tabular-nums text-foreground">
-                    {COURSE_TRACKS.length} Courses
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">Guided tracks</div>
-                </div>
-                <div className="rounded-xl border border-border/80 bg-card/75 px-3.5 py-3 shadow-sm">
-                  <div className="font-heading text-lg font-semibold tabular-nums text-foreground">
-                    {STARTER_PROMPTS.length} 3D Labs
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">Traffic &amp; sharding</div>
-                </div>
-                <div className="rounded-xl border border-border/80 bg-card/75 px-3.5 py-3 shadow-sm">
-                  <div className="font-heading text-lg font-semibold tabular-nums text-foreground">
-                    {DS_PROBLEMS.length} Code Labs
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">Step-by-step DS</div>
-                </div>
+      <main id="academy-main" className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-[88rem] flex-col gap-10 px-4 py-8 md:px-8 md:py-10">
+          {/* Dashboard Track Chooser Header */}
+          <section className="space-y-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="space-y-1.5">
+                <span className="font-mono text-[10.5px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  Learning Dashboard
+                </span>
+                <h1 className="academy-title font-heading text-foreground">
+                  Choose what to build or solve.
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                  Switch between <strong>System Design</strong> and <strong>DSA</strong> below to
+                  preview blueprints or questions and launch their dedicated workspaces.
+                </p>
               </div>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <Link to="/samples">
-                  <Button type="button" size="lg" className="gap-2">
-                    <BookOpen className="size-4" />
-                    Browse Course Catalog
-                  </Button>
-                </Link>
-                <Link to="/data-structures" search={{ problem: nextUpModule.mod.problemId, mode: 'solution' }}>
-                  <Button type="button" size="lg" variant="outline" className="gap-2">
-                    <Code2 className="size-4 text-indigo-600 dark:text-indigo-400" />
-                    Open Code Lab
-                  </Button>
-                </Link>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <Button
                   type="button"
-                  size="lg"
-                  variant="ghost"
+                  size="sm"
+                  variant="outline"
                   onClick={openArchitectInStudio}
-                  className="gap-2"
+                  className="gap-1.5 text-xs"
                 >
-                  <Sparkles className="size-4 text-primary" />
-                  <span>AI Tutor</span>
+                  <Sparkles className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  AI Architect
                 </Button>
+                <Link to="/new">
+                  <Button type="button" size="sm" variant="outline" className="gap-1.5 text-xs">
+                    <FilePlus2 className="size-3.5" aria-hidden="true" />
+                    New Sandbox
+                  </Button>
+                </Link>
               </div>
             </div>
 
-            {/* Right: Resume Next Class Card */}
-            <div className="lg:col-span-6">
-              <Card className="academy-hover-card overflow-hidden border-primary/15 shadow-md">
-                {/* Course Progress Header */}
-                <div className="space-y-2 border-b border-border/80 bg-muted/35 px-5 py-3.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-foreground">Your Academy Progress</span>
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      {completedCount} of {totalLessons} labs completed ({progressPct}%)
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+            {/* Two Primary Mode Selector Cards */}
+            <div className="grid gap-4 md:grid-cols-2">
+              {/* Track 1: System Design */}
+              <div
+                className={cn(
+                  'group relative flex flex-col justify-between gap-5 rounded-2xl border bg-card p-6 transition-all',
+                  activeTrack === 'system-design'
+                    ? 'border-emerald-500/60 ring-2 ring-emerald-500/20 shadow-sm'
+                    : 'border-border hover:border-foreground/30',
+                )}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <button
+                    type="button"
+                    onClick={() => selectTrack('system-design')}
+                    aria-pressed={activeTrack === 'system-design'}
+                    className="flex flex-1 items-start gap-3.5 text-left"
+                  >
                     <div
-                      style={{ width: `${Math.max(4, progressPct)}%` }}
-                      className="h-full rounded-full bg-indigo-600 transition-all dark:bg-indigo-500"
-                    />
-                  </div>
+                      className={cn(
+                        'flex size-11 shrink-0 items-center justify-center rounded-xl border transition-colors',
+                        activeTrack === 'system-design'
+                          ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                          : 'border-border bg-muted/50 text-foreground',
+                      )}
+                    >
+                      <Box className="size-5" aria-hidden="true" />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <h2 className="font-heading text-lg font-bold text-foreground">
+                          System Design
+                        </h2>
+                        {activeTrack === 'system-design' && (
+                          <Badge className="h-5 bg-emerald-600 px-2 text-[10px] text-white dark:bg-emerald-500 dark:text-slate-950">
+                            Selected
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {sampleEntries.length} architecture blueprints · {allFiles.length} saved
+                        sandboxes · 3D traffic &amp; sharding simulation
+                      </p>
+                    </div>
+                  </button>
                 </div>
 
-                {/* Isometric Classroom Preview Stage */}
-                <div className="relative bg-gradient-to-br from-primary/10 via-muted/45 to-cyan-500/10 px-5 py-6">
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 opacity-55 dark:opacity-25"
-                    style={{
-                      backgroundImage:
-                        'linear-gradient(30deg, rgba(148,163,184,0.18) 1px, transparent 1px), linear-gradient(150deg, rgba(148,163,184,0.18) 1px, transparent 1px)',
-                      backgroundSize: '34px 20px',
-                    }}
-                  />
-                  <div className="relative grid grid-cols-3 items-center gap-2">
-                    <div className="flex flex-col items-center gap-1">
-                      <div className="w-22 sm:w-26">
-                        <IsometricNodeGraphic type="client" compact isActive />
-                      </div>
-                      <span className="rounded-full border border-border bg-card/95 px-2 py-0.5 font-mono text-[9.5px] font-medium text-foreground">
-                        Client App
-                      </span>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+                      <div
+                        style={{ width: `${Math.max(4, archPct)}%` }}
+                        className="h-full rounded-full bg-emerald-500"
+                      />
                     </div>
-                    <div className="flex flex-col items-center gap-1">
-                      <div className="w-22 sm:w-26">
-                        <IsometricNodeGraphic type="api_gateway" compact isSelected />
-                      </div>
-                      <span className="rounded-full border border-indigo-500/40 bg-card/95 px-2 py-0.5 font-mono text-[9.5px] font-medium text-foreground">
-                        Gateway
-                      </span>
-                    </div>
-                    <div className="flex flex-col items-center gap-1">
-                      <div className="w-22 sm:w-26">
-                        <IsometricNodeGraphic type="cache" compact />
-                      </div>
-                      <span className="rounded-full border border-border bg-card/95 px-2 py-0.5 font-mono text-[9.5px] font-medium text-foreground">
-                        LRU Cache
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Up Next Lesson Details */}
-                <CardContent className="space-y-3 pt-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant="secondary" className="text-[10px]">
-                      Up Next · {nextUpModule.track.number}
-                    </Badge>
-                    <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-muted-foreground">
-                      <Clock className="size-3" />
-                      {nextUpModule.mod.minutes} min lesson
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {archDoneCount}/{sampleEntries.length} ({archPct}%)
                     </span>
                   </div>
-                  <div>
-                    <h2 className="font-heading text-base font-semibold text-foreground">
-                      {nextUpModule.mod.lessonTitle}
-                    </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      {nextProblem?.description}
-                    </p>
-                  </div>
-                </CardContent>
 
-                <CardFooter className="justify-between gap-2 border-t border-border/70 bg-muted/15 py-3">
-                  {nextArch && (
+                  <div className="flex items-center gap-2">
                     <Button
                       type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => createSampleAndOpen(nextArch.id, 'mid', nextArch.defaultRps)}
-                      className="gap-1.5 text-xs"
+                      size="xs"
+                      variant={activeTrack === 'system-design' ? 'secondary' : 'outline'}
+                      onClick={() => selectTrack('system-design')}
+                      className="text-xs"
                     >
-                      <Layers className="size-3.5" />
-                      <span>3D System Lab</span>
+                      {activeTrack === 'system-design' ? 'Viewing Below' : 'Show Blueprints'}
                     </Button>
-                  )}
-                  <Link
-                    to="/data-structures"
-                    search={{ problem: nextUpModule.mod.problemId, mode: 'solution' }}
-                    className="ml-auto"
+                    <Link to="/system-design">
+                      <Button type="button" size="xs" className="gap-1 text-xs">
+                        <span>Blueprints Page</span>
+                        <ArrowRight className="size-3" aria-hidden="true" />
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              </div>
+
+              {/* Track 2: DSA */}
+              <div
+                className={cn(
+                  'group relative flex flex-col justify-between gap-5 rounded-2xl border bg-card p-6 transition-all',
+                  activeTrack === 'dsa'
+                    ? 'border-emerald-500/60 ring-2 ring-emerald-500/20 shadow-sm'
+                    : 'border-border hover:border-foreground/30',
+                )}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <button
+                    type="button"
+                    onClick={() => selectTrack('dsa')}
+                    aria-pressed={activeTrack === 'dsa'}
+                    className="flex flex-1 items-start gap-3.5 text-left"
                   >
-                    <Button type="button" size="sm" className="gap-1.5 text-xs">
-                      <Play className="size-3.5" />
-                      <span>Start Code Lesson</span>
+                    <div
+                      className={cn(
+                        'flex size-11 shrink-0 items-center justify-center rounded-xl border transition-colors',
+                        activeTrack === 'dsa'
+                          ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                          : 'border-border bg-muted/50 text-foreground',
+                      )}
+                    >
+                      <Code2 className="size-5" aria-hidden="true" />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <h2 className="font-heading text-lg font-bold text-foreground">
+                          DSA &amp; Algorithms
+                        </h2>
+                        {activeTrack === 'dsa' && (
+                          <Badge className="h-5 bg-emerald-600 px-2 text-[10px] text-white dark:bg-emerald-500 dark:text-slate-950">
+                            Selected
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {DS_PROBLEMS.length} LeetCode problems across 8 topics · Live JS Code Lab
+                        with Big-O efficiency scoring
+                      </p>
+                    </div>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+                      <div
+                        style={{ width: `${Math.max(4, dsaPct)}%` }}
+                        className="h-full rounded-full bg-emerald-500"
+                      />
+                    </div>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {dsaDoneCount}/{DS_PROBLEMS.length} ({dsaPct}%)
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant={activeTrack === 'dsa' ? 'secondary' : 'outline'}
+                      onClick={() => selectTrack('dsa')}
+                      className="text-xs"
+                    >
+                      {activeTrack === 'dsa' ? 'Viewing Below' : 'Show Questions'}
                     </Button>
-                  </Link>
-                </CardFooter>
-              </Card>
+                    <Link to="/dsa">
+                      <Button type="button" size="xs" className="gap-1 text-xs">
+                        <span>Questions Page</span>
+                        <ArrowRight className="size-3" aria-hidden="true" />
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
 
-          {/* Curriculum Courses Section (Styled Like Coursera / Frontend Masters Tracks) */}
-          <section className="space-y-5">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h2 className="academy-section-title font-heading text-foreground">
-                  Structured Learning Paths
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Follow guided courses combining distributed architecture labs with step-by-step
-                  algorithm visualizations.
-                </p>
+          {/* Dynamic Track Section */}
+          {activeTrack === 'system-design' ? (
+            <section aria-label="System Design blueprints" className="space-y-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div className="space-y-1">
+                  <h2 className="academy-section-title font-heading text-foreground">
+                    System Design Blueprints ({filteredSamples.length})
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Pick a production blueprint to inspect its topology or launch directly in 3D
+                    Studio.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link to="/system-design">
+                    <Button type="button" size="sm" variant="outline" className="gap-1.5 text-xs">
+                      All Blueprints
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  </Link>
+                  <Link to="/studio">
+                    <Button type="button" size="sm" className="gap-1.5 text-xs">
+                      Open 3D Studio
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  </Link>
+                </div>
               </div>
-              <Link to="/samples">
-                <Button type="button" size="sm" variant="ghost" className="gap-1.5 text-xs">
-                  <span>View full syllabus</span>
-                  <ArrowRight className="size-3.5" />
-                </Button>
-              </Link>
-            </div>
 
-            <div className="grid gap-5 md:grid-cols-2">
-              {COURSE_TRACKS.map((track) => {
-                const trackKeys = track.modules.flatMap((m) => [
-                  lessonKeyForArch(m.architectureId),
-                  lessonKeyForProblem(m.problemId),
-                ])
-                const uniqueKeys = Array.from(new Set(trackKeys))
-                const trackDoneCount = uniqueKeys.filter((k) => completedSet.has(k)).length
-                const trackPct = Math.round((trackDoneCount / uniqueKeys.length) * 100)
+              {/* Filter Bar */}
+              <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3.5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-wrap gap-1.5">
+                  {SAMPLE_CATEGORIES.map((cat) => (
+                    <Button
+                      key={cat}
+                      type="button"
+                      size="xs"
+                      variant={archCategory === cat ? 'default' : 'outline'}
+                      onClick={() => setArchCategory(cat)}
+                      className="h-7 px-2.5 text-[11px]"
+                    >
+                      {cat}
+                    </Button>
+                  ))}
+                </div>
+                <div className="relative w-full lg:w-72">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <Input
+                    aria-label="Filter blueprints"
+                    value={archSearch}
+                    onChange={(e) => setArchSearch(e.target.value)}
+                    placeholder="Filter blueprints..."
+                    className="h-8 pr-7 pl-8 text-xs"
+                  />
+                  {archSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setArchSearch('')}
+                      aria-label="Clear search"
+                      className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </div>
 
-                return (
-                  <Card key={track.id} className="academy-hover-card overflow-hidden pt-0">
-                    <div className={cn('h-1.5 w-full', track.accentClass)} />
-                    <CardHeader className="pt-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="font-mono text-[10px]">
-                            {track.number}
-                          </Badge>
-                          <Badge variant="secondary" className="text-[10px]">
-                            {track.level}
-                          </Badge>
-                        </div>
-                        <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-muted-foreground">
-                          <Clock className="size-3" />
-                          {track.durationLabel}
-                        </span>
-                      </div>
-                      <CardTitle className="text-base">{track.title}</CardTitle>
-                      <CardDescription className="text-xs leading-relaxed">
-                        {track.subtitle}
-                      </CardDescription>
-                    </CardHeader>
+              {filteredSamples.length === 0 ? (
+                <Card className="flex flex-col items-center gap-2 p-10 text-center">
+                  <p className="text-sm font-semibold text-foreground">No matching blueprints</p>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      setArchSearch('')
+                      setArchCategory('All')
+                    }}
+                  >
+                    Reset filters
+                  </Button>
+                </Card>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {filteredSamples.slice(0, 6).map(({ starter, preview }) => {
+                    const previewNodes = preview?.nodes ?? []
+                    const archKey = lessonKeyForArch(starter.id)
+                    const isDone = completedSet.has(archKey)
+                    return (
+                      <BlueprintContextMenu
+                        key={starter.id}
+                        sample={starter}
+                        isCompleted={isDone}
+                        onInspect={() => setInspectedSample(starter)}
+                        onOpenStudio={() => openArchLab(starter.id, starter.defaultRps)}
+                        onToggleComplete={() => toggleLessonComplete(archKey)}
+                        onOpenPairedProblem={(problemId) =>
+                          void navigate({
+                            to: '/data-structures',
+                            search: { problem: problemId, mode: 'solution' },
+                          })
+                        }
+                      >
+                        <Card className="academy-hover-card h-full">
+                        <CardHeader>
+                          <div className="flex items-center justify-between gap-2">
+                            <Badge variant="secondary" className="text-[10px]">
+                              {starter.category}
+                            </Badge>
+                            <span className="font-mono text-[10px] text-muted-foreground">
+                              {starter.defaultRps.toLocaleString()} rps
+                            </span>
+                          </div>
+                          <CardTitle className="flex items-center gap-1.5 pt-0.5 font-heading text-sm font-bold">
+                            {isDone && (
+                              <CheckCircle2
+                                className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className="truncate">{starter.title}</span>
+                          </CardTitle>
+                          <CardDescription className="line-clamp-2 min-h-8 text-xs">
+                            {starter.tagline}
+                          </CardDescription>
+                        </CardHeader>
 
-                    <CardContent className="space-y-3">
-                      {/* Syllabus Module List */}
-                      <div className="divide-y divide-border/70 rounded-lg border border-border bg-muted/20">
-                        {track.modules.map((mod, idx) => {
-                          const arch = starterById.get(mod.architectureId)
-                          const dsDone = completedSet.has(lessonKeyForProblem(mod.problemId))
-                          const archDone = completedSet.has(lessonKeyForArch(mod.architectureId))
-                          const bothDone = dsDone && archDone
+                        <CardContent>
+                          <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/25 p-2">
+                            {previewNodes.slice(0, 5).map((node) => (
+                              <span
+                                key={node.id}
+                                title={MODULE_MAP[node.type]?.label ?? node.name}
+                                className="inline-flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-[10px]"
+                              >
+                                <ModuleSvgIcon type={node.type} className="size-3" />
+                                <span className="max-w-16 truncate">{node.name}</span>
+                              </span>
+                            ))}
+                            {previewNodes.length > 5 && (
+                              <Badge variant="secondary" className="h-5 px-1.5 font-mono text-[9px]">
+                                +{previewNodes.length - 5}
+                              </Badge>
+                            )}
+                          </div>
+                        </CardContent>
 
-                          return (
-                            <div
-                              key={`${track.id}_${mod.architectureId}_${mod.problemId}`}
-                              className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-                            >
-                              <div className="flex min-w-0 items-center gap-2">
-                                <CheckCircle2
-                                  className={cn(
-                                    'size-3.5 shrink-0',
-                                    bothDone
-                                      ? 'text-emerald-600 dark:text-emerald-400'
-                                      : 'text-muted-foreground/40',
-                                  )}
-                                />
-                                <span className="truncate text-xs font-medium text-foreground">
-                                  {idx + 1}. {mod.lessonTitle}
-                                </span>
-                              </div>
+                        <CardFooter className="mt-auto justify-between gap-2 border-t border-border py-2.5">
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => setInspectedSample(starter)}
+                            className="gap-1 text-xs"
+                          >
+                            <Eye className="size-3.5" aria-hidden="true" />
+                            Inspect
+                          </Button>
+                          <Button
+                            type="button"
+                            size="xs"
+                            onClick={() => openArchLab(starter.id, starter.defaultRps)}
+                            className="gap-1 text-xs"
+                          >
+                            <span>Launch 3D</span>
+                            <ArrowRight className="size-3" aria-hidden="true" />
+                          </Button>
+                        </CardFooter>
+                      </Card>
+                      </BlueprintContextMenu>
+                    )
+                  })}
+                </div>
+              )}
 
-                              <div className="flex shrink-0 items-center gap-1.5 pl-5 sm:pl-0">
-                                {arch && (
-                                  <Button
-                                    type="button"
-                                    size="xs"
-                                    variant={archDone ? 'secondary' : 'outline'}
-                                    onClick={() =>
-                                      createSampleAndOpen(arch.id, 'mid', arch.defaultRps)
-                                    }
-                                    className="h-6 gap-1 px-2 text-[10.5px]"
-                                  >
-                                    <Layers className="size-3" />
-                                    3D Lab
-                                  </Button>
+              {filteredSamples.length > 6 && (
+                <div className="flex justify-center pt-1">
+                  <Link to="/system-design">
+                    <Button type="button" variant="outline" size="sm" className="gap-1.5 text-xs">
+                      View all {filteredSamples.length} blueprints on System Design page
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  </Link>
+                </div>
+              )}
+            </section>
+          ) : (
+            <section aria-label="DSA questions" className="space-y-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div className="space-y-1">
+                  <h2 className="academy-section-title font-heading text-foreground">
+                    DSA Questions ({filteredProblems.length})
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Select any problem to solve and visualize live in Code Lab, or open the full
+                    question bank.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link to="/dsa">
+                    <Button type="button" size="sm" variant="outline" className="gap-1.5 text-xs">
+                      All Questions
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  </Link>
+                  <Link to="/data-structures">
+                    <Button type="button" size="sm" className="gap-1.5 text-xs">
+                      Open Code Lab
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+
+              {/* Filter Bar */}
+              <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-3.5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="relative w-full sm:w-72">
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <Input
+                      aria-label="Filter DSA questions"
+                      value={dsaSearch}
+                      onChange={(e) => setDsaSearch(e.target.value)}
+                      placeholder="Filter LC #, Two Sum, BST..."
+                      className="h-8 pr-7 pl-8 text-xs"
+                    />
+                    {dsaSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setDsaSearch('')}
+                        aria-label="Clear search"
+                        className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    {(['All', 'Easy', 'Medium', 'Hard'] as const).map((diff) => (
+                      <Button
+                        key={diff}
+                        type="button"
+                        size="xs"
+                        variant={dsaDifficulty === diff ? 'secondary' : 'outline'}
+                        onClick={() => setDsaDifficulty(diff)}
+                        className="h-7 px-2.5 text-[11px]"
+                      >
+                        {diff}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 border-t border-border/70 pt-3">
+                  {PROBLEM_TOPICS.map((topic) => (
+                    <Button
+                      key={topic}
+                      type="button"
+                      size="xs"
+                      variant={dsaTopic === topic ? 'default' : 'outline'}
+                      onClick={() => setDsaTopic(topic)}
+                      className="h-7 px-2.5 text-[11px]"
+                    >
+                      {topic}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredProblems.length === 0 ? (
+                <Card className="flex flex-col items-center gap-2 p-10 text-center">
+                  <p className="text-sm font-semibold text-foreground">No matching questions</p>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      setDsaSearch('')
+                      setDsaTopic('All')
+                      setDsaDifficulty('All')
+                    }}
+                  >
+                    Reset filters
+                  </Button>
+                </Card>
+              ) : (
+                <Card className="overflow-hidden p-0">
+                  <Table className="text-xs">
+                    <TableHeader className="bg-muted/45 text-[11px] font-semibold">
+                      <TableRow>
+                        <TableHead className="w-10 px-4">Done</TableHead>
+                        <TableHead className="px-4">#</TableHead>
+                        <TableHead className="px-4">Problem</TableHead>
+                        <TableHead className="px-4">Topic</TableHead>
+                        <TableHead className="px-4">Difficulty</TableHead>
+                        <TableHead className="px-4">Target</TableHead>
+                        <TableHead className="px-4 text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredProblems.slice(0, 8).map((problem) => {
+                        const key = lessonKeyForProblem(problem.id)
+                        const done = completedSet.has(key)
+                        return (
+                          <DsaProblemContextMenu
+                            key={problem.id}
+                            asTableRow
+                            problem={problem}
+                            isSolved={done}
+                            onOpenLab={(mode) =>
+                              void navigate({
+                                to: '/data-structures',
+                                search: { problem: problem.id, mode },
+                              })
+                            }
+                            onToggleSolved={() => toggleLessonComplete(key)}
+                            onOpenPairedArch={(archId) =>
+                              createSampleAndOpen(archId, 'mid', 15000)
+                            }
+                          >
+                            <TableCell className="px-4 py-3">
+                              <button
+                                type="button"
+                                onClick={() => toggleLessonComplete(key)}
+                                aria-label={`Mark ${problem.title} solved`}
+                                className="flex items-center justify-center text-muted-foreground hover:text-foreground"
+                              >
+                                {done ? (
+                                  <CheckCircle2
+                                    className="size-4 text-emerald-600 dark:text-emerald-400"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <Circle className="size-4" aria-hidden="true" />
                                 )}
+                              </button>
+                            </TableCell>
+                            <TableCell className="px-4 py-3 font-mono text-muted-foreground">
+                              LC {problem.lcNumber}
+                            </TableCell>
+                            <TableCell className="px-4 py-3">
+                              <Link
+                                to="/data-structures"
+                                search={{ problem: problem.id, mode: 'solution' }}
+                                className="font-semibold text-foreground hover:underline"
+                              >
+                                {problem.title}
+                              </Link>
+                            </TableCell>
+                            <TableCell className="px-4 py-3">
+                              <Badge variant="secondary" className="text-[10px]">
+                                {problem.topic}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="px-4 py-3">
+                              <Badge
+                                variant="outline"
+                                className={cn('text-[10px]', difficultyBadgeClass(problem.difficulty))}
+                              >
+                                {problem.difficulty}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
+                              {problem.timeComplexity}
+                            </TableCell>
+                            <TableCell className="px-4 py-3 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
                                 <Link
                                   to="/data-structures"
-                                  search={{ problem: mod.problemId, mode: 'solution' }}
+                                  search={{ problem: problem.id, mode: 'starter' }}
                                 >
-                                  <Button
-                                    type="button"
-                                    size="xs"
-                                    variant={dsDone ? 'secondary' : 'outline'}
-                                    className="h-6 gap-1 px-2 text-[10.5px]"
-                                  >
-                                    <Code2 className="size-3" />
-                                    Code Lab
+                                  <Button type="button" size="xs" variant="ghost" className="text-[11px]">
+                                    Starter
+                                  </Button>
+                                </Link>
+                                <Link
+                                  to="/data-structures"
+                                  search={{ problem: problem.id, mode: 'solution' }}
+                                >
+                                  <Button type="button" size="xs" variant="outline" className="gap-1 text-[11px]">
+                                    Solve
+                                    <ArrowRight className="size-3" aria-hidden="true" />
                                   </Button>
                                 </Link>
                               </div>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </CardContent>
+                            </TableCell>
+                          </DsaProblemContextMenu>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </Card>
+              )}
 
-                    <CardFooter className="mt-auto justify-between gap-3 border-t border-border/70 bg-muted/15 py-2.5">
-                      <span className="font-mono text-[10.5px] text-muted-foreground">
-                        Progress: {trackDoneCount}/{uniqueKeys.length} labs ({trackPct}%)
-                      </span>
-                      <Link to="/samples" search={{ tab: 'paired' }}>
-                        <Button type="button" size="xs" variant="ghost" className="gap-1 text-xs">
-                          <span>Open Syllabus</span>
-                          <ArrowRight className="size-3" />
-                        </Button>
-                      </Link>
-                    </CardFooter>
-                  </Card>
-                )
-              })}
-            </div>
-          </section>
+              {filteredProblems.length > 8 && (
+                <div className="flex justify-center pt-1">
+                  <Link to="/dsa">
+                    <Button type="button" variant="outline" size="sm" className="gap-1.5 text-xs">
+                      View all {filteredProblems.length} questions on DSA page
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  </Link>
+                </div>
+              )}
+            </section>
+          )}
 
           <Separator />
 
-          {/* Personal Lab Notebooks / Saved Sandboxes */}
-          <section className="space-y-4">
+          {/* Personal Sandbox Notebooks */}
+          <section className="space-y-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
+              <div className="space-y-1">
+                <span className="font-mono text-[10.5px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  Workspace Storage
+                </span>
                 <h2 className="academy-section-title font-heading text-foreground">
-                  My Sandbox Notebooks
+                  My Sandbox Notebooks ({allFiles.length})
                 </h2>
-                <p className="text-xs text-muted-foreground">
-                  Personal architecture files saved in your workspace ({allFiles.length}{' '}
-                  {allFiles.length === 1 ? 'file' : 'files'}).
-                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative w-48 sm:w-56">
-                  <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                  />
                   <Input
+                    aria-label="Filter sandbox notebooks"
                     value={docSearch}
                     onChange={(e) => setDocSearch(e.target.value)}
                     placeholder="Filter notebooks..."
-                    className="h-8 pl-8 text-xs"
+                    className="h-9 pl-8 text-xs"
                   />
                 </div>
 
-                <div className="flex items-center rounded-md border border-border bg-muted/40 p-0.5">
+                <div className="flex items-center rounded-lg border border-border bg-muted/60 p-0.5">
                   <Button
                     type="button"
                     size="icon-xs"
                     variant={docView === 'cards' ? 'secondary' : 'ghost'}
                     onClick={() => setDocView('cards')}
                     aria-label="Cards view"
-                    className="size-7"
+                    aria-pressed={docView === 'cards'}
+                    className="size-7.5"
                   >
-                    <LayoutGrid className="size-3.5" />
+                    <LayoutGrid className="size-3.5" aria-hidden="true" />
                   </Button>
                   <Button
                     type="button"
@@ -651,15 +1051,16 @@ export function HomePage() {
                     variant={docView === 'table' ? 'secondary' : 'ghost'}
                     onClick={() => setDocView('table')}
                     aria-label="Table view"
-                    className="size-7"
+                    aria-pressed={docView === 'table'}
+                    className="size-7.5"
                   >
-                    <Table2 className="size-3.5" />
+                    <Table2 className="size-3.5" aria-hidden="true" />
                   </Button>
                 </div>
 
                 <Link to="/new">
-                  <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
-                    <FilePlus2 className="size-3.5" />
+                  <Button type="button" size="sm" variant="outline" className="h-9 gap-1.5 text-xs">
+                    <FilePlus2 className="size-3.5" aria-hidden="true" />
                     New Sandbox
                   </Button>
                 </Link>
@@ -668,152 +1069,220 @@ export function HomePage() {
 
             {docView === 'table' ? (
               <Card className="overflow-hidden p-0">
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold text-muted-foreground">
-                      {workspaceTable.getHeaderGroups().map((group) => (
-                        <tr key={group.id}>
-                          {group.headers.map((header) => {
-                            const canSort = header.column.getCanSort()
-                            const sorted = header.column.getIsSorted()
-                            return (
-                              <th key={header.id} className="px-4 py-2.5 whitespace-nowrap">
-                                {header.isPlaceholder ? null : canSort ? (
-                                  <button
-                                    type="button"
-                                    onClick={header.column.getToggleSortingHandler()}
-                                    className="inline-flex items-center gap-1 hover:text-foreground"
-                                  >
-                                    <workspaceTable.FlexRender header={header} />
-                                    {sorted === 'asc' ? (
-                                      <ArrowUp className="size-3" />
-                                    ) : sorted === 'desc' ? (
-                                      <ArrowDown className="size-3" />
-                                    ) : (
-                                      <ArrowUpDown className="size-3 opacity-40" />
-                                    )}
-                                  </button>
-                                ) : (
+                <Table className="text-xs">
+                  <TableHeader className="bg-muted/45 text-[11px] font-semibold">
+                    {workspaceTable.getHeaderGroups().map((group) => (
+                      <TableRow key={group.id}>
+                        {group.headers.map((header) => {
+                          const canSort = header.column.getCanSort()
+                          const sorted = header.column.getIsSorted()
+                          const ariaSort =
+                            sorted === 'asc'
+                              ? 'ascending'
+                              : sorted === 'desc'
+                                ? 'descending'
+                                : canSort
+                                  ? 'none'
+                                  : undefined
+                          return (
+                            <TableHead key={header.id} aria-sort={ariaSort} className="px-4">
+                              {header.isPlaceholder ? null : canSort ? (
+                                <button
+                                  type="button"
+                                  onClick={header.column.getToggleSortingHandler()}
+                                  className="inline-flex items-center gap-1 hover:text-foreground"
+                                >
                                   <workspaceTable.FlexRender header={header} />
-                                )}
-                              </th>
-                            )
-                          })}
-                        </tr>
-                      ))}
-                    </thead>
-                    <tbody className="divide-y divide-border/70">
-                      {workspaceTable.getRowModel().rows.map((row) => (
-                        <tr key={row.id} className="transition-colors hover:bg-muted/30">
+                                  {sorted === 'asc' ? (
+                                    <ArrowUp className="size-3" aria-hidden="true" />
+                                  ) : sorted === 'desc' ? (
+                                    <ArrowDown className="size-3" aria-hidden="true" />
+                                  ) : (
+                                    <ArrowUpDown className="size-3 opacity-40" aria-hidden="true" />
+                                  )}
+                                </button>
+                              ) : (
+                                <workspaceTable.FlexRender header={header} />
+                              )}
+                            </TableHead>
+                          )
+                        })}
+                      </TableRow>
+                    ))}
+                  </TableHeader>
+                  <TableBody>
+                    {workspaceTable.getRowModel().rows.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={fileTableColumns.length}
+                          className="py-10 text-center text-xs text-muted-foreground"
+                        >
+                          No notebooks match &ldquo;{docSearch}&rdquo;.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      workspaceTable.getRowModel().rows.map((row) => (
+                        <SandboxFileContextMenu
+                          key={row.id}
+                          asTableRow
+                          fileName={row.original.name}
+                          fileSummary={`${row.original.nodeCount} nodes · ${row.original.trafficRps.toLocaleString()} rps`}
+                          canDelete={allFiles.length > 1}
+                          onOpen={() => openFileInStudio(row.original.id)}
+                          onDuplicate={() => handleDuplicateFile(row.original.id)}
+                          onDelete={() => handleDeleteFile(row.original.id)}
+                        >
                           {row.getAllCells().map((cell) => (
-                            <td key={cell.id} className="px-4 py-3 align-middle">
+                            <TableCell key={cell.id} className="px-4 py-3">
                               <workspaceTable.FlexRender cell={cell} />
-                            </td>
+                            </TableCell>
                           ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                        </SandboxFileContextMenu>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
               </Card>
             ) : (
-              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredFiles.slice(0, 6).map((file) => {
-                  const isCurrent = file.id === activeFile.id
-                  const folderName = file.folderId ? folderNameById.get(file.folderId) : null
-                  return (
-                    <Card
-                      key={file.id}
-                      size="sm"
-                      className="academy-hover-card"
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredFiles.length === 0 && docSearch.trim() ? (
+                  <Card className="col-span-full flex flex-col items-center justify-center gap-2 p-8 text-center">
+                    <p className="text-sm font-semibold text-foreground">
+                      No matching notebooks for &ldquo;{docSearch}&rdquo;
+                    </p>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      onClick={() => setDocSearch('')}
+                      className="mt-1"
                     >
-                      <CardHeader>
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            {isCurrent && (
-                              <Badge variant="default" className="h-4 px-1.5 text-[9px]">
-                                Active
-                              </Badge>
-                            )}
-                            {folderName && (
-                              <Badge variant="outline" className="h-4 gap-1 px-1.5 text-[9px]">
-                                <FolderOpen className="size-2.5" />
-                                {folderName}
+                      Clear filter
+                    </Button>
+                  </Card>
+                ) : (
+                  filteredFiles.slice(0, 6).map((file) => {
+                    const isCurrent = file.id === activeFile.id
+                    const folderName = file.folderId ? folderNameById.get(file.folderId) : null
+                    const isClosedLoop = fileHasClientReturn(file)
+                    return (
+                      <SandboxFileContextMenu
+                        key={file.id}
+                        fileName={file.name}
+                        fileSummary={file.summary || file.prompt}
+                        canDelete={allFiles.length > 1}
+                        onOpen={() => openFileInStudio(file.id)}
+                        onDuplicate={() => handleDuplicateFile(file.id)}
+                        onDelete={() => handleDeleteFile(file.id)}
+                      >
+                        <Card
+                          size="sm"
+                          className={cn(
+                            'academy-hover-card h-full',
+                            isCurrent && 'border-foreground/30 ring-1 ring-foreground/15',
+                          )}
+                        >
+                        <CardHeader>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              {isCurrent && (
+                                <Badge variant="default" className="h-4 px-1.5 text-[9px]">
+                                  Active
+                                </Badge>
+                              )}
+                              {folderName && (
+                                <Badge variant="outline" className="h-4 gap-1 px-1.5 text-[9px]">
+                                  <FolderOpen className="size-2.5" aria-hidden="true" />
+                                  {folderName}
+                                </Badge>
+                              )}
+                              {isClosedLoop && (
+                                <Badge
+                                  variant="outline"
+                                  className="h-4 border-emerald-500/35 bg-emerald-500/10 px-1.5 text-[9px] text-emerald-700 dark:text-emerald-300"
+                                >
+                                  Closed-Loop
+                                </Badge>
+                              )}
+                            </div>
+                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                              {formatUpdatedAt(file.updatedAt)}
+                            </span>
+                          </div>
+                          <CardTitle className="truncate pt-0.5 font-heading text-sm font-bold">
+                            {file.name}
+                          </CardTitle>
+                          <CardDescription className="line-clamp-2 min-h-8 text-xs leading-relaxed">
+                            {file.summary ||
+                              file.prompt ||
+                              'Blank lab ready for system blocks and simulation.'}
+                          </CardDescription>
+                        </CardHeader>
+
+                        <CardContent className="space-y-2">
+                          <div className="flex flex-wrap items-center gap-1">
+                            {file.nodes.slice(0, 4).map((node) => (
+                              <span
+                                key={node.id}
+                                title={MODULE_MAP[node.type]?.label ?? node.name}
+                                className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/45 px-1.5 py-0.5 text-[10px] text-foreground/90"
+                              >
+                                <ModuleSvgIcon type={node.type} className="size-3" />
+                                <span className="max-w-20 truncate">{node.name}</span>
+                              </span>
+                            ))}
+                            {file.nodes.length > 4 && (
+                              <Badge variant="secondary" className="h-5 px-1.5 font-mono text-[9px]">
+                                +{file.nodes.length - 4}
                               </Badge>
                             )}
                           </div>
-                          <span className="shrink-0 text-[10px] text-muted-foreground">
-                            {formatUpdatedAt(file.updatedAt)}
+                        </CardContent>
+
+                        <CardFooter className="mt-auto justify-between gap-2 border-t border-border py-2.5">
+                          <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+                            {file.nodes.length} nodes · {file.edges.length} links ·{' '}
+                            {file.trafficRps.toLocaleString()} rps
                           </span>
-                        </div>
-                        <CardTitle className="truncate text-sm">{file.name}</CardTitle>
-                        <CardDescription className="line-clamp-2 min-h-8 text-xs">
-                          {file.summary ||
-                            file.prompt ||
-                            'Blank lab ready for system blocks and simulation.'}
-                        </CardDescription>
-                      </CardHeader>
-
-                      <CardContent className="space-y-2">
-                        <div className="flex flex-wrap items-center gap-1">
-                          {file.nodes.slice(0, 4).map((node) => (
-                            <span
-                              key={node.id}
-                              title={MODULE_MAP[node.type]?.label ?? node.name}
-                              className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-1.5 py-0.5 text-[10px] text-foreground/85"
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              size="icon-xs"
+                              variant="ghost"
+                              aria-label={`Duplicate ${file.name}`}
+                              title="Duplicate notebook"
+                              onClick={() => handleDuplicateFile(file.id)}
                             >
-                              <ModuleSvgIcon type={node.type} className="size-3" />
-                              <span className="max-w-20 truncate">{node.name}</span>
-                            </span>
-                          ))}
-                          {file.nodes.length > 4 && (
-                            <Badge variant="secondary" className="h-5 px-1.5 font-mono text-[9px]">
-                              +{file.nodes.length - 4}
-                            </Badge>
-                          )}
-                        </div>
-                      </CardContent>
-
-                      <CardFooter className="mt-auto justify-between gap-2 border-t border-border/70 py-2.5">
-                        <span className="font-mono text-[10px] text-muted-foreground">
-                          {file.nodes.length} nodes · {file.trafficRps.toLocaleString()} rps
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            type="button"
-                            size="icon-xs"
-                            variant="ghost"
-                            title="Duplicate notebook"
-                            onClick={() => handleDuplicateFile(file.id)}
-                          >
-                            <Copy className="size-3.5" />
-                          </Button>
-                          <Button
-                            type="button"
-                            size="xs"
-                            variant="outline"
-                            onClick={() => openFileInStudio(file.id)}
-                            className="gap-1 px-2.5 text-[11px]"
-                          >
-                            <span>Open</span>
-                            <ArrowRight className="size-3" />
-                          </Button>
-                        </div>
-                      </CardFooter>
-                    </Card>
-                  )
-                })}
+                              <Copy className="size-3.5" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="outline"
+                              onClick={() => openFileInStudio(file.id)}
+                              className="gap-1 px-2.5 text-[11px]"
+                            >
+                              <span>Open</span>
+                              <ArrowRight className="size-3" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </CardFooter>
+                      </Card>
+                      </SandboxFileContextMenu>
+                    )
+                  })
+                )}
 
                 <Link
                   to="/new"
-                  className="flex min-h-44 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center transition-colors hover:border-primary/60 hover:bg-muted/40"
+                  className="group flex min-h-44 flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-border bg-muted/20 p-6 text-center transition-colors hover:border-foreground/35 hover:bg-muted/40"
                 >
-                  <div className="flex size-10 items-center justify-center rounded-full border border-border bg-background">
-                    <FilePlus2 className="size-5 text-primary" />
+                  <div className="flex size-11 items-center justify-center rounded-xl border border-border bg-card shadow-2xs transition-transform group-hover:scale-105">
+                    <FilePlus2 className="size-5 text-foreground" aria-hidden="true" />
                   </div>
-                  <span className="text-sm font-medium text-foreground">Create New Sandbox</span>
-                  <span className="max-w-52 text-xs text-muted-foreground">
-                    Blank 3D canvas, AI Tutor generation, or JSON import.
+                  <span className="text-sm font-semibold text-foreground">Create New Sandbox</span>
+                  <span className="max-w-56 text-xs leading-relaxed text-muted-foreground">
+                    Start blank, prompt AI Architect, or import an existing workspace JSON.
                   </span>
                 </Link>
               </div>
@@ -821,34 +1290,16 @@ export function HomePage() {
           </section>
         </div>
 
-        {/* Academy Footer */}
-        <footer className="border-t border-border/80 bg-card/40">
-          <div className="mx-auto flex w-full max-w-7xl flex-col items-start justify-between gap-4 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center md:px-8">
-            <div className="flex items-center gap-2.5">
-              <BrandLogo className="size-5" />
-              <span className="font-medium text-foreground">SysDSA Academy</span>
-              <span className="hidden sm:inline">·</span>
-              <span className="hidden sm:inline">
-                Interactive System Architecture &amp; Data Structures Learning Lab
-              </span>
-            </div>
-            <div className="flex items-center gap-4">
-              <Link to="/" className="hover:text-foreground">
-                Curriculum
-              </Link>
-              <Link to="/samples" className="hover:text-foreground">
-                Courses &amp; Labs
-              </Link>
-              <Link to="/data-structures" className="hover:text-foreground">
-                Code Lab
-              </Link>
-              <Link to="/studio" className="hover:text-foreground">
-                3D Lab
-              </Link>
-            </div>
-          </div>
-        </footer>
+        <AcademyFooter />
       </main>
+
+      <SamplePreviewDialog
+        sample={inspectedSample}
+        detailLevel="mid"
+        onClose={() => setInspectedSample(null)}
+        onOpenInStudio={(target) => openArchLab(target.id, target.defaultRps)}
+        ctaLabel="Open in 3D Studio"
+      />
     </div>
   )
 }

@@ -2,6 +2,8 @@ import type {
   ArraySnapshot,
   BinaryTreeNodeSnap,
   BinaryTreeSnapshot,
+  DataStructureKind,
+  ExecutionMetrics,
   ExecutionResult,
   ExecutionStep,
   GraphEdgeSnap,
@@ -17,8 +19,8 @@ import type {
   StructureSnapshot,
 } from '@/features/data-structures/types'
 
-const MAX_TOKENS = 10_000
-const MAX_OPS = 6_000
+const MAX_TOKENS = 12_000
+const MAX_OPS = 35_000
 const MAX_STEPS = 400
 const MAX_CALL_DEPTH = 64
 
@@ -61,6 +63,8 @@ const KEYWORDS = new Set([
   'false',
   'null',
   'undefined',
+  'in',
+  'typeof',
 ])
 
 const MULTI_OPS = [
@@ -225,7 +229,8 @@ class InterpreterError extends Error {
 
 type Stmt =
   | { type: 'block'; body: Stmt[]; line: number }
-  | { type: 'var'; name: string; init: Expr | null; line: number }
+  | { type: 'seq'; body: Stmt[]; line: number }
+  | { type: 'var'; name: string; destructure?: string[]; init: Expr | null; line: number }
   | { type: 'fn'; name: string; params: string[]; body: Stmt; line: number }
   | { type: 'if'; test: Expr; cons: Stmt; alt: Stmt | null; line: number }
   | {
@@ -367,14 +372,38 @@ class Parser {
 
   private parseVarDecl(consumeSemi = true): Stmt {
     const kw = this.consume()
-    const nameTok = this.peek()
-    if (nameTok.kind !== 'ident') {
-      throw new InterpreterError(`Expected variable name after '${kw.value}'.`, nameTok.line)
+    const parseOne = (): Stmt => {
+      if (this.isPunct('[')) {
+        this.consume()
+        const destructure: string[] = []
+        while (!this.isPunct(']') && this.peek().kind !== 'eof') {
+          const idTok = this.peek()
+          if (idTok.kind !== 'ident') {
+            throw new InterpreterError('Expected identifier in array destructuring.', idTok.line)
+          }
+          destructure.push(this.consume().value)
+          if (!this.match(',', 'punct')) break
+        }
+        this.expect(']')
+        this.expect('=', 'Destructuring declaration requires an initializer.')
+        const init = this.parseExpr()
+        return { type: 'var', name: destructure[0] ?? '_destr', destructure, init, line: kw.line }
+      }
+      const nameTok = this.peek()
+      if (nameTok.kind !== 'ident') {
+        throw new InterpreterError(`Expected variable name after '${kw.value}'.`, nameTok.line)
+      }
+      this.consume()
+      const init = this.match('=', 'op') ? this.parseExpr() : null
+      return { type: 'var', name: nameTok.value, init, line: kw.line }
     }
-    this.consume()
-    const init = this.match('=', 'op') ? this.parseExpr() : null
+
+    const decls: Stmt[] = [parseOne()]
+    while (this.match(',', 'punct')) {
+      decls.push(parseOne())
+    }
     if (consumeSemi) this.skipSemi()
-    return { type: 'var', name: nameTok.value, init, line: kw.line }
+    return decls.length === 1 ? decls[0] : { type: 'seq', body: decls, line: kw.line }
   }
 
   private parseFnDecl(): Stmt {
@@ -523,7 +552,7 @@ class Parser {
 
   private parseRelational(): Expr {
     let expr = this.parseAdditive()
-    while (this.isOp(['<', '<=', '>', '>='])) {
+    while (this.isOp(['<', '<=', '>', '>=']) || (this.peek().kind === 'keyword' && this.peek().value === 'in')) {
       const op = this.consume()
       const right = this.parseAdditive()
       expr = { type: 'binary', op: op.value, left: expr, right, line: op.line }
@@ -560,6 +589,10 @@ class Parser {
     if (t.kind === 'op' && (t.value === '!' || t.value === '-' || t.value === '+')) {
       this.consume()
       return { type: 'unary', op: t.value, arg: this.parseUnary(), line: t.line }
+    }
+    if (t.kind === 'keyword' && t.value === 'typeof') {
+      this.consume()
+      return { type: 'unary', op: 'typeof', arg: this.parseUnary(), line: t.line }
     }
     if (t.kind === 'keyword' && t.value === 'new') {
       this.consume()
@@ -1667,6 +1700,131 @@ class DSHashMap implements SnapshotProducer {
   }
 }
 
+class DSMap extends DSHashMap {
+  constructor(recorder: Recorder, currentLine: () => number, entries?: unknown) {
+    super(recorder, currentLine, 6)
+    this.setName('map')
+    if (Array.isArray(entries)) {
+      for (const pair of entries) {
+        if (Array.isArray(pair) && pair.length >= 2) {
+          this.set(pair[0], pair[1])
+        }
+      }
+    }
+  }
+
+  get propSize(): number {
+    return super.size()
+  }
+
+  override set(rawKey: unknown, rawVal: unknown) {
+    super.set(rawKey, rawVal)
+    return this
+  }
+
+  clear() {
+    for (const k of this.keysList()) {
+      this.delete(k)
+    }
+  }
+
+  keysList(): string[] {
+    const snap = this.toSnapshot()
+    const keys: string[] = []
+    for (const bucket of snap.buckets) {
+      for (const e of bucket) keys.push(e.key)
+    }
+    return keys
+  }
+}
+
+class DSSet implements SnapshotProducer {
+  private name = 'set'
+  private items: Array<string | number | boolean | null> = []
+  private highlightIdx: number | null = null
+  private recorder: Recorder
+  private currentLine: () => number
+
+  constructor(recorder: Recorder, currentLine: () => number, initial?: unknown) {
+    this.recorder = recorder
+    this.currentLine = currentLine
+    if (Array.isArray(initial)) {
+      for (const v of initial) {
+        const clean = toDisplayVal(v)
+        if (!this.items.includes(clean)) this.items.push(clean)
+      }
+    }
+    this.recorder.register(this)
+    this.recorder.record(this.currentLine(), `Created Set (${this.items.length} items)`)
+  }
+
+  setName(name: string) {
+    this.name = name
+  }
+
+  get propSize(): number {
+    return this.items.length
+  }
+
+  size(): number {
+    return this.items.length
+  }
+
+  has(val: unknown): boolean {
+    const clean = toDisplayVal(val)
+    const idx = this.items.indexOf(clean)
+    if (idx !== -1) {
+      this.highlightIdx = idx
+      return true
+    }
+    return false
+  }
+
+  add(val: unknown) {
+    const clean = toDisplayVal(val)
+    const idx = this.items.indexOf(clean)
+    if (idx === -1) {
+      this.items.push(clean)
+      this.highlightIdx = this.items.length - 1
+      this.recorder.record(this.currentLine(), `${this.name}.add(${String(clean)})`)
+    } else {
+      this.highlightIdx = idx
+    }
+    return this
+  }
+
+  delete(val: unknown): boolean {
+    const clean = toDisplayVal(val)
+    const idx = this.items.indexOf(clean)
+    if (idx !== -1) {
+      this.items.splice(idx, 1)
+      this.highlightIdx = null
+      this.recorder.record(this.currentLine(), `${this.name}.delete(${String(clean)})`)
+      return true
+    }
+    return false
+  }
+
+  clear() {
+    this.items = []
+    this.highlightIdx = null
+    this.recorder.record(this.currentLine(), `${this.name}.clear()`)
+  }
+
+  values(): Array<string | number | boolean | null> {
+    return [...this.items]
+  }
+
+  toSnapshot(): ArraySnapshot {
+    return {
+      kind: 'array',
+      name: `${this.name} (Set)`,
+      items: [...this.items],
+      highlights: this.highlightIdx !== null ? { [this.highlightIdx]: 'inserted' } : {},
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 4. Tree-Walking Evaluator
 // ---------------------------------------------------------------------------
@@ -1703,7 +1861,60 @@ function isProducer(v: unknown): v is SnapshotProducer {
   return Boolean(v && typeof v === 'object' && 'toSnapshot' in v && 'setName' in v)
 }
 
-export function executeDataStructureCode(source: string): ExecutionResult {
+function computeStaticMaxLoopDepth(stmts: Stmt[]): number {
+  const walkStmt = (s: Stmt | null, depth: number): number => {
+    if (!s) return depth
+    switch (s.type) {
+      case 'block':
+      case 'seq':
+        return s.body.reduce((m, inner) => Math.max(m, walkStmt(inner, depth)), depth)
+      case 'if':
+        return Math.max(walkStmt(s.cons, depth), walkStmt(s.alt, depth))
+      case 'for':
+      case 'forOf':
+      case 'while':
+        return walkStmt(s.body, depth + 1)
+      case 'fn':
+        return walkStmt(s.body, depth)
+      default:
+        return depth
+    }
+  }
+  return stmts.reduce((m, s) => Math.max(m, walkStmt(s, 0)), 0)
+}
+
+const POINTER_VAR_LABELS: Record<string, string> = {
+  l: 'L',
+  left: 'L',
+  low: 'L',
+  r: 'R',
+  right: 'R',
+  high: 'R',
+  mid: 'mid',
+  m: 'mid',
+  i: 'i',
+  j: 'j',
+  buy: 'buy',
+  sell: 'sell',
+  read: 'read',
+  write: 'write',
+  slow: 'slow',
+  fast: 'fast',
+}
+
+export interface ExecuteCodeOptions {
+  problemKind?: DataStructureKind
+  suppressStepRecording?: boolean
+  injectedCall?: {
+    fnName: string
+    args: unknown[]
+  }
+}
+
+export function executeDataStructureCode(
+  source: string,
+  options: ExecuteCodeOptions = {},
+): ExecutionResult {
   const trimmed = source.trim()
   if (!trimmed) {
     return { steps: [], logs: [], error: null }
@@ -1718,14 +1929,30 @@ export function executeDataStructureCode(source: string): ExecutionResult {
     return { steps: [], logs: [], error: { message: e.message, line: e.line } }
   }
 
+  const startedAt = performance.now()
+  const maxLoopDepth = computeStaticMaxLoopDepth(ast)
   const producers: SnapshotProducer[] = []
   const logs: string[] = []
   const steps: ExecutionStep[] = []
+  const detectedFunctions: string[] = []
   let activeLine = 1
   let opCount = 0
+  let comparisons = 0
+  let reads = 0
+  let writes = 0
+  let allocations = 0
+  let maxAuxItems = 0
   let callDepth = 0
+  let maxCallDepth = 0
+  let currentEnv: Env
+
+  // Track plain JS arrays & objects for automatic visualization when no DS* class is instantiated
+  const trackedArrays = new Map<unknown[], { name: string; highlight?: { index: number; role: HighlightRole } }>()
+  const trackedObjects = new Map<Record<string, unknown>, { name: string; lastKey?: string }>()
+  let lastMutatedPlainObj = false
 
   const rootEnv: Env = { vars: new Map(), parent: null }
+  currentEnv = rootEnv
 
   const formatLogArg = (val: unknown): string => {
     if (Array.isArray(val)) return `[${val.map(formatLogArg).join(', ')}]`
@@ -1745,38 +1972,166 @@ export function executeDataStructureCode(source: string): ExecutionResult {
     return String(val)
   }
 
-  const collectPlainArraySnapshots = (): StructureSnapshot[] => {
+  const measureAuxItems = (snaps: StructureSnapshot[]): number => {
+    let total = 0
+    for (const s of snaps) {
+      switch (s.kind) {
+        case 'array':
+        case 'stack':
+        case 'queue':
+          total += s.items.length
+          break
+        case 'linked_list':
+          total += s.nodes.length
+          break
+        case 'binary_tree':
+          total += Object.keys(s.nodes).length
+          break
+        case 'graph':
+          total += s.nodes.length + s.edges.length
+          break
+        case 'hash_map':
+          total += s.buckets.reduce((acc, b) => acc + b.length, 0)
+          break
+      }
+    }
+    return total
+  }
+
+  const collectPointerMap = (arrayLen: number): Record<string, number> => {
+    const pointers: Record<string, number> = {}
+    let env: Env | null = currentEnv
+    const seen = new Set<string>()
+    while (env) {
+      for (const [varName, varVal] of env.vars.entries()) {
+        if (seen.has(varName)) continue
+        seen.add(varName)
+        const label = POINTER_VAR_LABELS[varName]
+        if (
+          label &&
+          typeof varVal === 'number' &&
+          Number.isInteger(varVal) &&
+          varVal >= 0 &&
+          varVal < arrayLen
+        ) {
+          pointers[label] = varVal
+        }
+      }
+      env = env.parent
+    }
+    return pointers
+  }
+
+  const collectPlainSnapshots = (): StructureSnapshot[] => {
     const out: StructureSnapshot[] = []
-    for (const [k, v] of rootEnv.vars.entries()) {
-      if (Array.isArray(v)) {
+    const seenArrs = new Set<unknown[]>()
+
+    const addArraySnap = (name: string, arr: unknown[], highlight?: { index: number; role: HighlightRole }) => {
+      if (seenArrs.has(arr)) return
+      seenArrs.add(arr)
+      const lower = name.toLowerCase()
+      if (options.problemKind === 'stack' && (lower.includes('stack') || lower === 'st' || lower === 'stk')) {
         out.push({
-          kind: 'array',
-          name: k,
-          items: v.map(toDisplayVal),
-          highlights: {},
+          kind: 'stack',
+          name,
+          items: arr.map(toDisplayVal),
+          highlightTop: highlight ? highlight.role : undefined,
+        })
+        return
+      }
+      if (options.problemKind === 'queue' && (lower.includes('queue') || lower === 'q' || lower === 'win')) {
+        out.push({
+          kind: 'queue',
+          name,
+          items: arr.map(toDisplayVal),
+          highlightRear: highlight ? highlight.role : undefined,
+        })
+        return
+      }
+      const highlights: Record<number, HighlightRole> = {}
+      if (highlight && highlight.index >= 0 && highlight.index < arr.length) {
+        highlights[highlight.index] = highlight.role
+      }
+      const pointers = out.length === 0 ? collectPointerMap(arr.length) : undefined
+      out.push({
+        kind: 'array',
+        name,
+        items: arr.map(toDisplayVal),
+        highlights,
+        pointers,
+      })
+    }
+
+    for (const [arr, meta] of trackedArrays.entries()) {
+      addArraySnap(meta.name, arr, meta.highlight)
+    }
+
+    // Fallback: any arrays visible in currentEnv -> rootEnv not yet registered
+    let env: Env | null = currentEnv
+    while (env) {
+      for (const [k, v] of env.vars.entries()) {
+        if (Array.isArray(v) && !seenArrs.has(v)) {
+          addArraySnap(k, v)
+        }
+      }
+      env = env.parent
+    }
+
+    // Also include tracked plain object hash maps when keys were populated dynamically
+    if (lastMutatedPlainObj || options.problemKind === 'hash_map') {
+      for (const [obj, meta] of trackedObjects.entries()) {
+        const entries = Object.entries(obj)
+        if (entries.length === 0) continue
+        const cap = 6
+        const buckets: HashMapEntrySnap[][] = Array.from({ length: cap }, () => [])
+        let lastHashedKey: { key: string; bucket: number } | undefined
+        for (const [k, v] of entries) {
+          let h = 0
+          for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % cap
+          const bucketIdx = Math.abs(h)
+          const isLast = meta.lastKey === k
+          if (isLast) lastHashedKey = { key: k, bucket: bucketIdx }
+          buckets[bucketIdx].push({
+            key: k,
+            value: toDisplayVal(v),
+            highlight: isLast ? 'active' : undefined,
+          })
+        }
+        out.push({
+          kind: 'hash_map',
+          name: meta.name,
+          capacity: cap,
+          buckets,
+          lastHashedKey,
         })
       }
     }
+
     return out
   }
 
   const recorder: Recorder = {
     register(inst) {
       producers.push(inst)
+      allocations += 1
     },
     snapshots() {
-      if (producers.length > 0) {
-        return producers.map((p) => p.toSnapshot())
-      }
-      return collectPlainArraySnapshots()
+      const snaps =
+        producers.length > 0
+          ? [...producers.map((p) => p.toSnapshot()), ...collectPlainSnapshots()]
+          : collectPlainSnapshots()
+      const aux = measureAuxItems(snaps)
+      if (aux > maxAuxItems) maxAuxItems = aux
+      return snaps
     },
     record(line, label) {
-      if (steps.length >= MAX_STEPS) return
+      const snaps = recorder.snapshots()
+      if (options.suppressStepRecording || steps.length >= MAX_STEPS) return
       steps.push({
         index: steps.length,
         line,
         label,
-        structures: recorder.snapshots(),
+        structures: snaps,
         logs: [...logs],
       })
     },
@@ -1799,18 +2154,66 @@ export function executeDataStructureCode(source: string): ExecutionResult {
     floor: Math.floor,
     ceil: Math.ceil,
     round: Math.round,
+    trunc: Math.trunc,
     max: Math.max,
     min: Math.min,
     abs: Math.abs,
     sqrt: Math.sqrt,
     pow: Math.pow,
+    log2: Math.log2,
+    log10: Math.log10,
+    sign: Math.sign,
   })
   rootEnv.vars.set('String', String)
-  rootEnv.vars.set('Number', Number)
+  rootEnv.vars.set(
+    'Number',
+    Object.assign((v?: unknown) => Number(v), {
+      MAX_SAFE_INTEGER: Number.MAX_SAFE_INTEGER,
+      MIN_SAFE_INTEGER: Number.MIN_SAFE_INTEGER,
+      isFinite: Number.isFinite,
+      isInteger: Number.isInteger,
+      parseInt,
+      parseFloat,
+    }),
+  )
   rootEnv.vars.set('Boolean', Boolean)
-  rootEnv.vars.set('Array', { isArray: Array.isArray })
+  rootEnv.vars.set('Infinity', Infinity)
+  rootEnv.vars.set('NaN', NaN)
+  rootEnv.vars.set('parseInt', parseInt)
+  rootEnv.vars.set('parseFloat', parseFloat)
+  rootEnv.vars.set('isNaN', isNaN)
+  rootEnv.vars.set('Array', {
+    isArray: Array.isArray,
+    from: (iterable: unknown, mapFn?: (x: unknown, idx: number) => unknown) => {
+      if (iterable instanceof DSSet) {
+        const vals = iterable.values()
+        return mapFn ? vals.map(mapFn) : vals
+      }
+      if (Array.isArray(iterable)) {
+        return mapFn ? iterable.map(mapFn) : [...iterable]
+      }
+      if (typeof iterable === 'string') {
+        const chars = Array.from(iterable)
+        return mapFn ? chars.map(mapFn) : chars
+      }
+      if (typeof iterable === 'object' && iterable !== null && 'length' in iterable) {
+        const len = Number((iterable as { length: unknown }).length) || 0
+        return Array.from({ length: len }, (_, i) => (mapFn ? mapFn(undefined, i) : undefined))
+      }
+      return []
+    },
+  })
+  rootEnv.vars.set('Object', {
+    keys: (o: unknown) => (o && typeof o === 'object' ? Object.keys(o) : []),
+    values: (o: unknown) => (o && typeof o === 'object' ? Object.values(o) : []),
+    entries: (o: unknown) => (o && typeof o === 'object' ? Object.entries(o) : []),
+  })
+  rootEnv.vars.set('JSON', {
+    stringify: JSON.stringify,
+    parse: JSON.parse,
+  })
 
-  // Register instrumented DS constructors (with intuitive aliases)
+  // Register instrumented DS constructors + standard JS Map / Set
   const makeArray = (initial?: unknown[]) => new DSArray(recorder, () => activeLine, initial)
   const makeLinkedList = (initial?: unknown[]) =>
     new DSLinkedList(recorder, () => activeLine, initial)
@@ -1819,6 +2222,8 @@ export function executeDataStructureCode(source: string): ExecutionResult {
   const makeBST = () => new DSBinaryTree(recorder, () => activeLine)
   const makeGraph = (directed?: boolean) => new DSGraph(recorder, () => activeLine, directed)
   const makeHashMap = (capacity?: number) => new DSHashMap(recorder, () => activeLine, capacity)
+  const makeJsMap = (entries?: unknown) => new DSMap(recorder, () => activeLine, entries)
+  const makeJsSet = (initial?: unknown) => new DSSet(recorder, () => activeLine, initial)
 
   rootEnv.vars.set('DSArray', makeArray)
   rootEnv.vars.set('ArrayDS', makeArray)
@@ -1835,6 +2240,8 @@ export function executeDataStructureCode(source: string): ExecutionResult {
   rootEnv.vars.set('Graph', makeGraph)
   rootEnv.vars.set('DSHashMap', makeHashMap)
   rootEnv.vars.set('HashMap', makeHashMap)
+  rootEnv.vars.set('Map', makeJsMap)
+  rootEnv.vars.set('Set', makeJsSet)
 
   const tickOp = (line: number) => {
     activeLine = line
@@ -1854,13 +2261,23 @@ export function executeDataStructureCode(source: string): ExecutionResult {
         throw new InterpreterError(`Maximum call stack depth (${MAX_CALL_DEPTH}) exceeded.`, activeLine)
       }
       callDepth += 1
+      if (callDepth > maxCallDepth) maxCallDepth = callDepth
       const fnEnv: Env = { vars: new Map(), parent: closureEnv }
-      params.forEach((p, idx) => fnEnv.vars.set(p, args[idx]))
+      params.forEach((p, idx) => {
+        const argVal = args[idx]
+        if (Array.isArray(argVal)) {
+          trackedArrays.set(argVal, { name: p })
+        }
+        fnEnv.vars.set(p, argVal)
+      })
+      const prevEnv = currentEnv
+      currentEnv = fnEnv
       try {
         const res = evalStmt(body, fnEnv)
         if (res instanceof ReturnSignal) return res.value
         return undefined
       } finally {
+        currentEnv = prevEnv
         callDepth -= 1
       }
     }
@@ -1870,10 +2287,9 @@ export function executeDataStructureCode(source: string): ExecutionResult {
     switch (stmt.type) {
       case 'empty':
         return undefined
-      case 'block': {
-        const blockEnv: Env = { vars: new Map(), parent: env }
+      case 'seq': {
         for (const inner of stmt.body) {
-          const signal = evalStmt(inner, blockEnv)
+          const signal = evalStmt(inner, env)
           if (
             signal instanceof ReturnSignal ||
             signal instanceof BreakSignal ||
@@ -1884,22 +2300,60 @@ export function executeDataStructureCode(source: string): ExecutionResult {
         }
         return undefined
       }
+      case 'block': {
+        const blockEnv: Env = { vars: new Map(), parent: env }
+        const prevEnv = currentEnv
+        currentEnv = blockEnv
+        try {
+          for (const inner of stmt.body) {
+            const signal = evalStmt(inner, blockEnv)
+            if (
+              signal instanceof ReturnSignal ||
+              signal instanceof BreakSignal ||
+              signal instanceof ContinueSignal
+            ) {
+              return signal
+            }
+          }
+        } finally {
+          currentEnv = prevEnv
+        }
+        return undefined
+      }
       case 'var': {
         const val = stmt.init ? evalExpr(stmt.init, env) : undefined
+        if (stmt.destructure && Array.isArray(val)) {
+          stmt.destructure.forEach((varName, i) => {
+            env.vars.set(varName, val[i])
+          })
+          return undefined
+        }
         if (isProducer(val)) {
           val.setName(stmt.name)
-          // Retroactively update the initial creation step name
           if (steps.length > 0) {
             steps[steps.length - 1] = {
               ...steps[steps.length - 1],
               structures: recorder.snapshots(),
             }
           }
+        } else if (Array.isArray(val)) {
+          allocations += 1
+          trackedArrays.set(val, { name: stmt.name })
+          if (producers.length === 0) {
+            recorder.record(activeLine, `Created ${stmt.name} = [${val.map(formatLogArg).join(', ')}]`)
+          }
+        } else if (isPlainObject(val)) {
+          trackedObjects.set(val, { name: stmt.name })
+        } else if (typeof val === 'function' && env === rootEnv && !detectedFunctions.includes(stmt.name)) {
+          detectedFunctions.push(stmt.name)
         }
         env.vars.set(stmt.name, val)
         return undefined
       }
       case 'fn': {
+        if (env === rootEnv && !detectedFunctions.includes(stmt.name)) {
+          detectedFunctions.push(stmt.name)
+        }
         env.vars.set(stmt.name, makeUserFn(stmt.params, stmt.body, env))
         return undefined
       }
@@ -1914,13 +2368,19 @@ export function executeDataStructureCode(source: string): ExecutionResult {
       }
       case 'for': {
         const loopEnv: Env = { vars: new Map(), parent: env }
-        if (stmt.init) evalStmt(stmt.init, loopEnv)
-        while (!stmt.test || Boolean(evalExpr(stmt.test, loopEnv))) {
-          tickOp(stmt.line)
-          const signal = evalStmt(stmt.body, loopEnv)
-          if (signal instanceof ReturnSignal) return signal
-          if (signal instanceof BreakSignal) break
-          if (stmt.update) evalExpr(stmt.update, loopEnv)
+        const prevEnv = currentEnv
+        currentEnv = loopEnv
+        try {
+          if (stmt.init) evalStmt(stmt.init, loopEnv)
+          while (!stmt.test || Boolean(evalExpr(stmt.test, loopEnv))) {
+            tickOp(stmt.line)
+            const signal = evalStmt(stmt.body, loopEnv)
+            if (signal instanceof ReturnSignal) return signal
+            if (signal instanceof BreakSignal) break
+            if (stmt.update) evalExpr(stmt.update, loopEnv)
+          }
+        } finally {
+          currentEnv = prevEnv
         }
         return undefined
       }
@@ -1928,18 +2388,28 @@ export function executeDataStructureCode(source: string): ExecutionResult {
         const iterable = evalExpr(stmt.iterable, env)
         const arr = Array.isArray(iterable)
           ? iterable
-          : isProducer(iterable)
-            ? (() => {
-                const snap = iterable.toSnapshot()
-                return snap.kind === 'array' ? snap.items : []
-              })()
-            : []
-        for (const item of arr) {
-          tickOp(stmt.line)
-          const iterEnv: Env = { vars: new Map([[stmt.name, item]]), parent: env }
-          const signal = evalStmt(stmt.body, iterEnv)
-          if (signal instanceof ReturnSignal) return signal
-          if (signal instanceof BreakSignal) break
+          : typeof iterable === 'string'
+            ? Array.from(iterable)
+            : iterable instanceof DSSet
+              ? iterable.values()
+              : isProducer(iterable)
+                ? (() => {
+                    const snap = iterable.toSnapshot()
+                    return snap.kind === 'array' ? snap.items : []
+                  })()
+                : []
+        const prevEnv = currentEnv
+        try {
+          for (const item of arr) {
+            tickOp(stmt.line)
+            const iterEnv: Env = { vars: new Map([[stmt.name, item]]), parent: env }
+            currentEnv = iterEnv
+            const signal = evalStmt(stmt.body, iterEnv)
+            if (signal instanceof ReturnSignal) return signal
+            if (signal instanceof BreakSignal) break
+          }
+        } finally {
+          currentEnv = prevEnv
         }
         return undefined
       }
@@ -1964,18 +2434,46 @@ export function executeDataStructureCode(source: string): ExecutionResult {
     }
   }
 
-  const getMember = (obj: unknown, key: string | number, line: number): { value: unknown; thisArg: unknown } => {
+  const getMember = (
+    obj: unknown,
+    key: string | number,
+    line: number,
+    isComputedIndex = false,
+  ): { value: unknown; thisArg: unknown } => {
     if (obj === null || obj === undefined) {
       throw new InterpreterError(`Cannot read property '${String(key)}' of ${String(obj)}.`, line)
     }
+    if (obj instanceof DSMap || obj instanceof DSSet) {
+      if (key === 'size') {
+        return { value: obj.propSize, thisArg: obj }
+      }
+    }
+    if (obj instanceof DSArray || obj instanceof DSHashMap || obj instanceof DSStack || obj instanceof DSQueue || obj instanceof DSLinkedList) {
+      if (key === 'get' || key === 'has' || key === 'peek' || key === 'search') reads += 1
+      if (key === 'set' || key === 'push' || key === 'pop' || key === 'enqueue' || key === 'dequeue' || key === 'insert' || key === 'delete' || key === 'append' || key === 'prepend') writes += 1
+      if (key === 'compare') comparisons += 1
+    }
     if (Array.isArray(obj)) {
+      if (isComputedIndex && typeof key === 'number' && Number.isInteger(key)) {
+        reads += 1
+        const meta = trackedArrays.get(obj)
+        if (meta && producers.length === 0) {
+          meta.highlight = { index: key, role: 'compare' }
+          if (!options.suppressStepRecording && steps.length < MAX_STEPS) {
+            recorder.record(activeLine, `Inspect ${meta.name}[${key}] = ${formatLogArg(obj[key])}`)
+          }
+        }
+      }
       if (key === 'push') {
         return {
           thisArg: obj,
           value: (...items: unknown[]) => {
+            writes += 1
             const len = obj.push(...items)
+            const meta = trackedArrays.get(obj)
+            if (meta) meta.highlight = { index: Math.max(0, len - 1), role: 'inserted' }
             if (producers.length === 0) {
-              recorder.record(activeLine, `array.push(${items.map(formatLogArg).join(', ')})`)
+              recorder.record(activeLine, `${meta?.name ?? 'array'}.push(${items.map(formatLogArg).join(', ')})`)
             }
             return len
           },
@@ -1985,11 +2483,58 @@ export function executeDataStructureCode(source: string): ExecutionResult {
         return {
           thisArg: obj,
           value: () => {
+            writes += 1
             const val = obj.pop()
+            const meta = trackedArrays.get(obj)
+            if (meta) meta.highlight = obj.length > 0 ? { index: obj.length - 1, role: 'active' } : undefined
             if (producers.length === 0) {
-              recorder.record(activeLine, `array.pop() -> ${formatLogArg(val)}`)
+              recorder.record(activeLine, `${meta?.name ?? 'array'}.pop() -> ${formatLogArg(val)}`)
             }
             return val
+          },
+        }
+      }
+      if (key === 'shift') {
+        return {
+          thisArg: obj,
+          value: () => {
+            writes += 1
+            const val = obj.shift()
+            const meta = trackedArrays.get(obj)
+            if (meta) meta.highlight = obj.length > 0 ? { index: 0, role: 'active' } : undefined
+            if (producers.length === 0) {
+              recorder.record(activeLine, `${meta?.name ?? 'array'}.shift() -> ${formatLogArg(val)}`)
+            }
+            return val
+          },
+        }
+      }
+      if (key === 'unshift') {
+        return {
+          thisArg: obj,
+          value: (...items: unknown[]) => {
+            writes += 1
+            const len = obj.unshift(...items)
+            const meta = trackedArrays.get(obj)
+            if (meta) meta.highlight = { index: 0, role: 'inserted' }
+            if (producers.length === 0) {
+              recorder.record(activeLine, `${meta?.name ?? 'array'}.unshift(${items.map(formatLogArg).join(', ')})`)
+            }
+            return len
+          },
+        }
+      }
+      if (key === 'reverse') {
+        return {
+          thisArg: obj,
+          value: () => {
+            writes += obj.length
+            obj.reverse()
+            const meta = trackedArrays.get(obj)
+            if (producers.length === 0) {
+              recorder.record(activeLine, `${meta?.name ?? 'array'}.reverse()`)
+            }
+            return obj
           },
         }
       }
@@ -1998,6 +2543,9 @@ export function executeDataStructureCode(source: string): ExecutionResult {
     }
     if (typeof obj === 'object') {
       const record = obj as Record<string | number, unknown>
+      if (isComputedIndex && isPlainObject(obj)) {
+        reads += 1
+      }
       const raw = record[key]
       if (typeof raw === 'function') {
         return { value: raw.bind(obj), thisArg: obj }
@@ -2029,6 +2577,10 @@ export function executeDataStructureCode(source: string): ExecutionResult {
       const next = computeNew(owner.vars.get(target.name))
       owner.vars.set(target.name, next)
       if (isProducer(next)) next.setName(target.name)
+      else if (Array.isArray(next)) trackedArrays.set(next, { name: target.name })
+      if (target.name in POINTER_VAR_LABELS && trackedArrays.size > 0 && producers.length === 0) {
+        recorder.record(activeLine, `${target.name} = ${formatLogArg(next)}`)
+      }
       return next
     }
     if (target.type === 'member') {
@@ -2037,12 +2589,27 @@ export function executeDataStructureCode(source: string): ExecutionResult {
         ? evalExpr(target.property, env)
         : (target.property as { type: 'lit'; value: string }).value
       if (Array.isArray(obj) || isPlainObject(obj)) {
+        writes += 1
         const rec = obj as Record<string | number, unknown>
         const key = typeof prop === 'number' ? prop : String(prop)
         const next = computeNew(rec[key])
         rec[key] = next
-        if (Array.isArray(obj) && producers.length === 0) {
-          recorder.record(activeLine, `Set [${String(key)}] = ${formatLogArg(next)}`)
+        if (Array.isArray(obj)) {
+          const meta = trackedArrays.get(obj)
+          if (meta && typeof key === 'number') {
+            meta.highlight = { index: key, role: 'active' }
+          }
+          if (producers.length === 0) {
+            recorder.record(activeLine, `${meta?.name ?? 'array'}[${String(key)}] = ${formatLogArg(next)}`)
+          }
+        } else if (isPlainObject(obj)) {
+          lastMutatedPlainObj = true
+          const meta = trackedObjects.get(obj) ?? { name: 'map' }
+          meta.lastKey = String(key)
+          trackedObjects.set(obj, meta)
+          if (producers.length === 0) {
+            recorder.record(activeLine, `${meta.name}["${String(key)}"] = ${formatLogArg(next)}`)
+          }
         }
         return next
       }
@@ -2078,6 +2645,7 @@ export function executeDataStructureCode(source: string): ExecutionResult {
         if (expr.op === '!') return !v
         if (expr.op === '-') return -Number(v)
         if (expr.op === '+') return +Number(v)
+        if (expr.op === 'typeof') return typeof v
         return v
       }
       case 'update': {
@@ -2111,21 +2679,32 @@ export function executeDataStructureCode(source: string): ExecutionResult {
           case '%':
             return Number(l) % Number(r)
           case '===':
+            comparisons += 1
             return l === r
           case '!==':
+            comparisons += 1
             return l !== r
           case '==':
+            comparisons += 1
             return l == r
           case '!=':
+            comparisons += 1
             return l != r
           case '<':
+            comparisons += 1
             return (l as number | string) < (r as number | string)
           case '<=':
+            comparisons += 1
             return (l as number | string) <= (r as number | string)
           case '>':
+            comparisons += 1
             return (l as number | string) > (r as number | string)
           case '>=':
+            comparisons += 1
             return (l as number | string) >= (r as number | string)
+          case 'in':
+            reads += 1
+            return r !== null && typeof r === 'object' ? String(l) in (r as Record<string, unknown>) : false
           default:
             return undefined
         }
@@ -2142,7 +2721,7 @@ export function executeDataStructureCode(source: string): ExecutionResult {
           ? evalExpr(expr.property, env)
           : (expr.property as { type: 'lit'; value: string }).value
         const key = typeof prop === 'number' ? prop : String(prop)
-        return getMember(obj, key, expr.line).value
+        return getMember(obj, key, expr.line, expr.computed).value
       }
       case 'new':
       case 'call': {
@@ -2156,10 +2735,13 @@ export function executeDataStructureCode(source: string): ExecutionResult {
     }
   }
 
+  let returnValue: unknown = undefined
+
   try {
     // Hoist top-level function declarations first
     for (const stmt of ast) {
       if (stmt.type === 'fn') {
+        detectedFunctions.push(stmt.name)
         rootEnv.vars.set(stmt.name, makeUserFn(stmt.params, stmt.body, rootEnv))
       }
     }
@@ -2169,8 +2751,20 @@ export function executeDataStructureCode(source: string): ExecutionResult {
       }
     }
 
-    // If only plain arrays were declared without explicit mutations, capture a final snapshot
-    if (steps.length === 0) {
+    if (options.injectedCall) {
+      const fn = rootEnv.vars.get(options.injectedCall.fnName)
+      if (typeof fn === 'function') {
+        returnValue = (fn as (...callArgs: unknown[]) => unknown)(...options.injectedCall.args)
+        if (returnValue !== undefined && logs.length === 0) {
+          const formatted = formatLogArg(returnValue)
+          logs.push(`return ${formatted}`)
+          recorder.record(activeLine, `${options.injectedCall.fnName}(...) -> ${formatted}`)
+        }
+      }
+    }
+
+    // If only plain arrays/objects were declared without explicit steps, capture final snapshot
+    if (steps.length === 0 && !options.suppressStepRecording) {
       const snaps = recorder.snapshots()
       if (snaps.length > 0 || logs.length > 0) {
         steps.push({
@@ -2183,16 +2777,44 @@ export function executeDataStructureCode(source: string): ExecutionResult {
       }
     }
 
-    return { steps, logs, error: null }
+    const metrics: ExecutionMetrics = {
+      ops: opCount,
+      comparisons,
+      reads,
+      writes,
+      allocations,
+      maxAuxItems,
+      maxCallDepth,
+      durationMs: Math.max(0.01, Number((performance.now() - startedAt).toFixed(2))),
+      maxLoopDepth,
+      detectedFunctions,
+      returnValue,
+    }
+
+    return { steps, logs, error: null, metrics }
   } catch (err) {
     const e =
       err instanceof InterpreterError
         ? err
         : new InterpreterError(err instanceof Error ? err.message : 'Runtime error.', activeLine)
+    const metrics: ExecutionMetrics = {
+      ops: opCount,
+      comparisons,
+      reads,
+      writes,
+      allocations,
+      maxAuxItems,
+      maxCallDepth,
+      durationMs: Math.max(0.01, Number((performance.now() - startedAt).toFixed(2))),
+      maxLoopDepth,
+      detectedFunctions,
+      returnValue,
+    }
     return {
       steps,
       logs,
       error: { message: e.message, line: e.line },
+      metrics,
     }
   }
 }

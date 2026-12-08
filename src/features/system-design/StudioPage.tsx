@@ -13,14 +13,13 @@ import {
   type GuideTarget,
 } from "@/features/system-design/catalog/components/ComponentGuideDialog";
 import { EditorTabsBar } from "@/features/system-design/files/components/EditorTabsBar";
-import { DesignHeader } from "@/features/system-design/layout/components/DesignHeader";
+import { StudioSideDock } from "@/features/system-design/layout/components/StudioSideDock";
 import {
   WorkspaceSidebar,
   type SidebarTabId,
 } from "@/features/system-design/layout/components/WorkspaceSidebar";
 import { ExportSettingsSheet } from "@/features/system-design/settings/components/ExportSettingsSheet";
 import { InspectorPanel } from "@/features/system-design/inspector/components/InspectorPanel";
-import { useSidebar } from "@/components/ui/sidebar";
 import { createNodeId } from "@/features/system-design/architect/lib/generator";
 import { isNodeCenterInsideBounds } from "@/features/system-design/canvas/lib/layout";
 import { MODULE_MAP } from "@/features/system-design/catalog/lib/modules";
@@ -46,7 +45,6 @@ export function StudioPage() {
 
 function StudioWorkspace() {
   const navigate = useNavigate();
-  const { setOpen, open: sidebarOpen, toggleSidebar } = useSidebar();
   const {
     allFiles,
     folders,
@@ -113,6 +111,7 @@ function StudioWorkspace() {
     createGroupBoundsForNodes,
   } = useWorkspace();
 
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<SidebarTabId>("components");
   const [isAreaDrawMode, setIsAreaDrawMode] = useState(false);
   const [selection, setSelection] = useState<Selection>(null);
@@ -637,22 +636,22 @@ function StudioWorkspace() {
 
       if (key === "k" || (e.key === "/" && !e.shiftKey)) {
         e.preventDefault();
-        if (sidebarOpen && sidebarTab === "components") {
-          toggleSidebar();
+        if (isPanelOpen && sidebarTab === "components") {
+          setIsPanelOpen(false);
         } else {
           setSidebarTab("components");
-          setOpen(true);
+          setIsPanelOpen(true);
         }
         return;
       }
 
       if (key === "f" && !mod) {
         e.preventDefault();
-        if (sidebarOpen && sidebarTab === "files") {
-          toggleSidebar();
+        if (isPanelOpen && sidebarTab === "files") {
+          setIsPanelOpen(false);
         } else {
           setSidebarTab("files");
-          setOpen(true);
+          setIsPanelOpen(true);
         }
         return;
       }
@@ -670,33 +669,73 @@ function StudioWorkspace() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  const handleTogglePanelTab = (tab: SidebarTabId) => {
+    if (isPanelOpen && sidebarTab === tab) {
+      setIsPanelOpen(false);
+    } else {
+      setSidebarTab(tab);
+      setIsPanelOpen(true);
+    }
+  };
+
+  const handleOpenGuideFromMenu = () => {
+    if (selection?.kind === "node") {
+      const selected = nodeById.get(selection.id);
+      if (selected) {
+        setGuideTarget({ type: selected.type, nodeId: selected.id });
+        return;
+      }
+    }
+    setGuideTarget({ type: "service" });
+  };
+
   void connectSourceId;
 
   return (
     <>
-      <DesignHeader
-        onGoHome={() => void navigate({ to: "/" })}
-        onOpenNewPage={() => void navigate({ to: "/new" })}
-        onOpenSamplesPage={() => void navigate({ to: "/samples" })}
-        onOpenDataStructures={() => void navigate({ to: "/data-structures" })}
-        sidebarTab={sidebarTab}
-        onOpenSidebarTab={setSidebarTab}
-        fileCount={allFiles.length}
-        viewMode={viewMode}
-        onChangeViewMode={setViewMode}
-        isArchitectOpen={isArchitectOpen}
-        onOpenArchitect={() => setIsArchitectOpen((v) => !v)}
-        isInspectorOpen={isInspectorOpen}
-        onToggleInspector={() => setIsInspectorOpen((v) => !v)}
-        hasSelection={selection !== null}
-        onOpenExport={() => setIsExportOpen(true)}
-        isDark={isDark}
-        onToggleTheme={toggleTheme}
-      />
-
-      {/* Full-viewport IDE Workspace */}
+      {/* Full-viewport IDE Workspace without bulky top header */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <StudioSideDock
+          activeFileName={activeFile?.name ?? "Architecture"}
+          nodeCount={nodes.length}
+          edgeCount={edges.length}
+          fileCount={allFiles.length}
+          isPanelOpen={isPanelOpen}
+          sidebarTab={sidebarTab}
+          onTogglePanelTab={handleTogglePanelTab}
+          viewMode={viewMode}
+          onChangeViewMode={setViewMode}
+          isArchitectOpen={isArchitectOpen}
+          onToggleArchitect={() => setIsArchitectOpen((v) => !v)}
+          isInspectorOpen={isInspectorOpen}
+          onToggleInspector={() => setIsInspectorOpen((v) => !v)}
+          hasSelection={selection !== null}
+          isAreaDrawMode={isAreaDrawMode}
+          onToggleAreaDrawMode={() => setIsAreaDrawMode((v) => !v)}
+          isPlaying={isPlaying}
+          hasSimulation={simulation.steps.length > 0}
+          onTogglePlay={handleTogglePlay}
+          onReplaySim={handleReplaySim}
+          onAutoLayout={handleAutoLayout}
+          onCenterView={() =>
+            setCenterRequest({
+              nodeId: selection?.kind === "node" ? selection.id : null,
+              nonce: Date.now(),
+            })
+          }
+          onResetAllRoutes={handleResetAllRoutes}
+          onClearCanvas={handleClearCanvas}
+          onNewFile={() => handleCreateFile()}
+          onOpenGuide={handleOpenGuideFromMenu}
+          onOpenExport={() => setIsExportOpen(true)}
+          isDark={isDark}
+          onToggleTheme={toggleTheme}
+          onNavigate={(to) => void navigate({ to })}
+        />
+
         <WorkspaceSidebar
+          open={isPanelOpen}
+          onClose={() => setIsPanelOpen(false)}
           activeTab={sidebarTab}
           onChangeTab={setSidebarTab}
           onAddModule={handleTapPalette}
@@ -729,6 +768,8 @@ function StudioWorkspace() {
           />
           {viewMode === "3d-iso" ? (
             <CanvasIsometric
+              viewMode={viewMode}
+              onChangeViewMode={setViewMode}
               nodes={nodes}
               edges={edges}
               groups={groups}
@@ -769,6 +810,8 @@ function StudioWorkspace() {
             />
           ) : viewMode === "3d-orbit" ? (
             <Canvas3D
+              viewMode={viewMode}
+              onChangeViewMode={setViewMode}
               nodes={nodes}
               edges={edges}
               groups={groups}
@@ -809,6 +852,8 @@ function StudioWorkspace() {
             />
           ) : (
             <ArchitectureCanvas
+              viewMode={viewMode}
+              onChangeViewMode={setViewMode}
               nodes={nodes}
               edges={edges}
               groups={groups}

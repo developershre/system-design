@@ -1,10 +1,16 @@
-import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  redirect,
+} from '@tanstack/react-router'
 import { DataStructurePage } from '@/features/data-structures'
-import { HomePage } from '@/features/home/components/HomePage'
+import { HomePage, type DashboardTrack } from '@/features/home/components/HomePage'
 import { NewDocumentPage } from '@/features/home/components/NewDocumentPage'
-import { StudioPage } from '@/features/system-design'
 import { NotFoundPage, RootLayout } from '@/features/layout/components/RootLayout'
-import { SamplesPage, type SamplesTab } from '@/features/samples/components/SamplesPage'
+import { DsaQuestionsPage } from '@/features/samples/components/DsaQuestionsPage'
+import { SystemDesignCatalogPage } from '@/features/samples/components/SystemDesignCatalogPage'
+import { StudioPage } from '@/features/system-design'
 
 const rootRoute = createRootRoute({
   component: RootLayout,
@@ -14,21 +20,36 @@ const rootRoute = createRootRoute({
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
+  validateSearch: (search: Record<string, unknown>): { track?: DashboardTrack } => ({
+    track:
+      search.track === 'system-design' || search.track === 'dsa'
+        ? search.track
+        : undefined,
+  }),
   component: HomePage,
 })
 
-const samplesRoute = createRoute({
+const systemDesignRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/system-design',
+  component: SystemDesignCatalogPage,
+})
+
+const dsaRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/dsa',
+  component: DsaQuestionsPage,
+})
+
+const legacySamplesRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/samples',
-  validateSearch: (search: Record<string, unknown>): { tab?: SamplesTab } => ({
-    tab:
-      search.tab === 'problems' ||
-      search.tab === 'architectures' ||
-      search.tab === 'paired'
-        ? search.tab
-        : undefined,
-  }),
-  component: SamplesPage,
+  beforeLoad: ({ search }) => {
+    const tab = (search as { tab?: string }).tab
+    throw redirect({
+      to: tab === 'problems' ? '/dsa' : '/system-design',
+    })
+  },
 })
 
 const newDocumentRoute = createRoute({
@@ -60,7 +81,9 @@ const dataStructuresRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
-  samplesRoute,
+  systemDesignRoute,
+  dsaRoute,
+  legacySamplesRedirectRoute,
   newDocumentRoute,
   studioRoute,
   dataStructuresRoute,

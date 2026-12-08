@@ -1,7 +1,9 @@
 import { Link, Outlet } from '@tanstack/react-router'
+import { ArrowRight, BookOpen, Box, Code2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { AcademyFooter } from '@/features/home/components/AcademyFooter'
 import { AppTopNav } from '@/features/home/components/AppTopNav'
 import { WorkspaceProvider } from '@/features/workspace/WorkspaceContext'
 
@@ -30,28 +32,45 @@ export function NotFoundPage() {
   return (
     <div className="academy-page flex min-h-0 flex-1 flex-col text-foreground">
       <AppTopNav />
-      <main className="flex flex-1 items-center justify-center p-6">
+      <main id="academy-main" className="flex flex-1 flex-col items-center justify-center p-6">
         <section className="academy-hero flex w-full max-w-xl flex-col items-center gap-4 p-8 text-center md:p-12">
-          <span className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 font-mono text-lg font-bold text-primary">
+          <div className="academy-grid-bg flex size-16 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10 font-mono text-xl font-bold text-primary shadow-xs">
             404
-          </span>
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">Page not found</h1>
+          </div>
+          <h1 className="font-heading text-3xl font-semibold tracking-tight">Route not found</h1>
           <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-            The route you requested does not exist. Return to the Overview or explore the course
-            library.
+            The route you requested does not exist. Jump back to the academy overview or open one
+            of the interactive labs below.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
             <Link to="/">
-              <Button type="button">Back to Overview</Button>
+              <Button type="button" className="gap-1.5">
+                Back to Overview
+                <ArrowRight className="size-3.5" />
+              </Button>
             </Link>
-            <Link to="/new">
-              <Button type="button" variant="outline">
-                New &amp; Samples
+            <Link to="/system-design">
+              <Button type="button" variant="outline" className="gap-1.5">
+                <BookOpen className="size-3.5" />
+                System Design
+              </Button>
+            </Link>
+            <Link to="/dsa">
+              <Button type="button" variant="outline" className="gap-1.5">
+                <Code2 className="size-3.5" />
+                DSA Questions
+              </Button>
+            </Link>
+            <Link to="/studio">
+              <Button type="button" variant="ghost" className="gap-1.5">
+                <Box className="size-3.5" />
+                3D Studio
               </Button>
             </Link>
           </div>
         </section>
       </main>
+      <AcademyFooter />
     </div>
   )
 }

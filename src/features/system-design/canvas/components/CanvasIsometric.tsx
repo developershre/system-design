@@ -2,35 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
   Database,
   Layers,
-  LayoutGrid,
-  Link2,
-  LocateFixed,
-  Magnet,
-  Minus,
-  Pause,
-  Play,
   Plus,
-  RotateCcw,
-  SquareDashed,
   Zap,
 } from 'lucide-react'
-<<<<<<< HEAD:src/features/system-design/canvas/components/CanvasIsometric.tsx
+import { CanvasFloatingToolbar } from '@/features/system-design/canvas/components/CanvasFloatingToolbar'
 import { IsometricNodeGraphic } from '@/features/system-design/canvas/components/IsometricNodeGraphic'
 import type { ContextMenuState } from '@/features/system-design/canvas/components/CanvasContextMenu'
 import { ModuleInfoCard } from '@/features/system-design/catalog/components/ModuleInfoCard'
 import { PacketLegend } from '@/features/system-design/canvas/components/PacketLegend'
-import { TrafficLoadControl } from '@/features/system-design/simulation/components/TrafficLoadControl'
-=======
-import { IsometricNodeGraphic } from '@/components/IsometricNodeGraphic'
-import type { ContextMenuState } from '@/components/CanvasContextMenu'
-import { ModuleInfoCard } from '@/components/ModuleInfoCard'
->>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/CanvasIsometric.tsx
 import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
 import {
   resolveFreeCenterPoint,
   samplePolylineAt,
@@ -42,9 +24,11 @@ import { GROUP_COLOR_META } from '@/features/system-design/catalog/lib/modules'
 import { computeIsometricRoutes, type Point2D } from '@/features/system-design/canvas/lib/routing'
 import type { PacketKind, SimulationReport } from '@/features/system-design/simulation/lib/simulator'
 import { cn } from 'cn'
-import type { DesignEdge, DesignGroup, DesignNode, GroupBounds, ModuleType, Selection } from '@/types/design'
+import type { DesignEdge, DesignGroup, DesignNode, GroupBounds, ModuleType, Selection, ViewMode } from '@/types/design'
 
 interface CanvasIsometricProps {
+  viewMode: ViewMode
+  onChangeViewMode: (mode: ViewMode) => void
   nodes: DesignNode[]
   edges: DesignEdge[]
   groups: DesignGroup[]
@@ -70,10 +54,12 @@ interface CanvasIsometricProps {
   isSimActive: boolean
   isPlaying: boolean
   activeStepIndex: number
+  trafficRps: number
   onTogglePlay: () => void
   onStepPrev: () => void
   onStepNext: () => void
   onReplaySim: () => void
+  onTrafficChange: (rps: number) => void
   onAutoLayout: () => void
   onOpenArchitect?: () => void
   onOpenContextMenu: (menu: ContextMenuState) => void
@@ -235,6 +221,8 @@ function renderPacketGlyph(kind: PacketKind) {
 }
 
 export function CanvasIsometric({
+  viewMode,
+  onChangeViewMode,
   nodes,
   edges,
   groups,
@@ -260,10 +248,12 @@ export function CanvasIsometric({
   isSimActive,
   isPlaying,
   activeStepIndex,
+  trafficRps,
   onTogglePlay,
   onStepPrev,
   onStepNext,
   onReplaySim,
+  onTrafficChange,
   onAutoLayout,
   onOpenArchitect,
   onOpenContextMenu,
@@ -735,188 +725,49 @@ export function CanvasIsometric({
           </div>
         </div>
 
-        {/* Top-Right Grouped Capsules: Traffic Load + Playback + Canvas Tools */}
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-          <TrafficLoadControl trafficRps={trafficRps} onTrafficChange={onTrafficChange} />
-
-          {/* Playback capsule */}
-          <div className="inline-flex items-center gap-1 rounded-xl border border-border/80 bg-card/85 p-1 shadow-xs backdrop-blur-md">
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              onClick={onReplaySim}
-              disabled={simulation.steps.length === 0}
-              className="h-7 gap-1 rounded-lg px-2 font-mono text-[11px]"
-              title="Replay flow from step 1"
-            >
-              <RotateCcw className="size-3" />
-              Replay
-            </Button>
-
-            <Button
-              type="button"
-              size="xs"
-              variant={isPlaying ? 'secondary' : 'default'}
-              onClick={onTogglePlay}
-              disabled={simulation.steps.length === 0}
-              className="h-7 gap-1 rounded-lg px-2.5 font-mono text-[11px]"
-            >
-              {isPlaying ? <Pause className="size-3" /> : <Play className="size-3" />}
-              {isPlaying ? 'Pause' : 'Play'}
-            </Button>
-
-            <div className="mx-0.5 h-4 w-px bg-border" />
-
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={onStepPrev}
-              disabled={simulation.steps.length === 0}
-              title="Previous step"
-              aria-label="Previous step"
-              className="size-7 rounded-lg"
-            >
-              <ChevronLeft className="size-3.5" />
-            </Button>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={onStepNext}
-              disabled={simulation.steps.length === 0}
-              title="Next step"
-              aria-label="Next step"
-              className="size-7 rounded-lg"
-            >
-              <ChevronRight className="size-3.5" />
-            </Button>
-          </div>
-
-          {/* Canvas Tools capsule */}
-          <div className="inline-flex items-center gap-1 rounded-xl border border-border/80 bg-card/85 p-1 shadow-xs backdrop-blur-md">
-            <Button
-              type="button"
-              size="xs"
-              variant={connectMode ? 'default' : 'ghost'}
-              onClick={() => {
-                setConnectMode((m) => !m)
-                setConnectSourceId(null)
-              }}
-              className="h-7 gap-1 rounded-lg px-2 text-[11px]"
-              title="Click source module then target module to connect"
-            >
-              <Link2 className="size-3.5" />
-              {connectMode ? (connectSourceId ? 'Click target...' : 'Pick source') : 'Connect'}
-            </Button>
-
-            <Button
-              type="button"
-              size="xs"
-              variant={snapToGrid ? 'secondary' : 'ghost'}
-              onClick={() => setSnapToGrid((s) => !s)}
-              className="h-7 gap-1 rounded-lg px-2 text-[11px]"
-              title="Snap components to isometric diamond grid"
-            >
-              <Magnet className="size-3.5" />
-              Snap
-            </Button>
-
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              onClick={() =>
-                centerBoardOrNode(selection?.kind === 'node' ? selection.id : null)
-              }
-              disabled={nodes.length === 0}
-              className="h-7 gap-1 rounded-lg px-2 text-[11px]"
-              title={
-                selection?.kind === 'node'
-                  ? 'Center selected component'
-                  : 'Center diagram on board'
-              }
-            >
-              <LocateFixed className="size-3.5" />
-              <span className="hidden sm:inline">Center</span>
-            </Button>
-
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              onClick={onCreateGroupFromSelection}
-              disabled={nodes.length === 0}
-              className="h-7 gap-1 rounded-lg px-2 text-[11px]"
-              title="Create a visual group container (or Shift+click multiple components first)"
-            >
-              <Layers className="size-3.5" />
-              <span className="hidden sm:inline">
-                {multiSelectedIds.length > 0 ? `Group (${multiSelectedIds.length})` : 'Group'}
-              </span>
-            </Button>
-
-            <Button
-              type="button"
-              size="xs"
-              variant={isAreaDrawMode ? 'default' : 'ghost'}
-              onClick={() => onToggleAreaDrawMode()}
-              className="h-7 gap-1 rounded-lg px-2 text-[11px]"
-              title="Draw a group zone area anywhere on the board (G or Shift+Drag)"
-            >
-              <SquareDashed className="size-3.5" />
-              <span className="hidden sm:inline">Area</span>
-            </Button>
-
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              onClick={onAutoLayout}
-              disabled={nodes.length === 0}
-              className="h-7 gap-1 rounded-lg px-2 text-[11px]"
-              title="Tidy up component positions"
-            >
-              <LayoutGrid className="size-3.5" />
-              <span className="hidden sm:inline">Tidy</span>
-            </Button>
-
-            <Separator orientation="vertical" className="mx-0.5 hidden h-4 sm:block" />
-
-            <div className="hidden items-center gap-0.5 sm:inline-flex">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => zoomAroundCenter(zoom - 0.1)}
-                aria-label="Zoom out"
-                className="size-7 rounded-lg"
-              >
-                <Minus className="size-3" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                onClick={() => zoomAroundCenter(1)}
-                className="h-7 min-w-10 px-1.5 font-mono text-[11px] font-medium tabular-nums"
-              >
-                {Math.round(zoom * 100)}%
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                onClick={() => zoomAroundCenter(zoom + 0.1)}
-                aria-label="Zoom in"
-                className="size-7 rounded-lg"
-              >
-                <Plus className="size-3" />
-              </Button>
-            </div>
-          </div>
-        </div>
+        {/* Top-Right Grouped Capsules: Traffic Load + Playback + Canvas Tools + View Switcher */}
+        <CanvasFloatingToolbar
+          viewMode={viewMode}
+          onChangeViewMode={onChangeViewMode}
+          trafficRps={trafficRps}
+          onTrafficChange={onTrafficChange}
+          hasSimulation={simulation.steps.length > 0}
+          isPlaying={isPlaying}
+          onReplaySim={onReplaySim}
+          onTogglePlay={onTogglePlay}
+          onStepPrev={onStepPrev}
+          onStepNext={onStepNext}
+          connectMode={connectMode}
+          hasConnectSource={Boolean(connectSourceId)}
+          onToggleConnectMode={() => {
+            setConnectMode((m) => !m)
+            setConnectSourceId(null)
+          }}
+          snapToGrid={snapToGrid}
+          snapTooltip={
+            snapToGrid
+              ? 'Snap to isometric grid (On)'
+              : 'Snap to isometric grid (Off)'
+          }
+          onToggleSnap={() => setSnapToGrid((s) => !s)}
+          hasNodes={nodes.length > 0}
+          hasNodeSelection={selection?.kind === 'node'}
+          onCenter={() =>
+            centerBoardOrNode(selection?.kind === 'node' ? selection.id : null)
+          }
+          multiSelectedCount={multiSelectedIds.length}
+          onCreateGroup={onCreateGroupFromSelection}
+          isAreaDrawMode={isAreaDrawMode}
+          areaTooltip="Draw a group zone area anywhere on the board (G or Shift+Drag)"
+          onToggleAreaDrawMode={() => onToggleAreaDrawMode()}
+          onAutoLayout={onAutoLayout}
+          zoomProps={{
+            zoom,
+            onZoomOut: () => zoomAroundCenter(zoom - 0.1),
+            onZoomReset: () => zoomAroundCenter(1),
+            onZoomIn: () => zoomAroundCenter(zoom + 0.1),
+          }}
+        />
       </div>
 
       {/* Infinite Mouse-Pannable & Full-Board Isometric Diamond Grid Stage */}
@@ -1767,11 +1618,7 @@ export function CanvasIsometric({
 
       {/* Hover Info Card for board nodes */}
       {hoveredNodeId && !dragState && !connectState && !panState && nodeById.get(hoveredNodeId) && (
-<<<<<<< HEAD:src/features/system-design/canvas/components/CanvasIsometric.tsx
         <div className="pointer-events-none absolute bottom-16 left-3 z-30 w-72">
-=======
-        <div className="pointer-events-none absolute bottom-3 left-3 z-30 w-72 sm:left-17">
->>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/CanvasIsometric.tsx
           <ModuleInfoCard
             type={nodeById.get(hoveredNodeId)!.type}
             node={nodeById.get(hoveredNodeId)!}
@@ -1781,7 +1628,6 @@ export function CanvasIsometric({
         </div>
       )}
 
-<<<<<<< HEAD:src/features/system-design/canvas/components/CanvasIsometric.tsx
       {/* Floating Bottom Grid Legend + Step Capsule (leaves full canvas edge-to-edge) */}
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-wrap items-end justify-between gap-2">
         <PacketLegend />
@@ -1802,8 +1648,6 @@ export function CanvasIsometric({
           </p>
         </div>
       </div>
-=======
->>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/CanvasIsometric.tsx
     </main>
   )
 }
