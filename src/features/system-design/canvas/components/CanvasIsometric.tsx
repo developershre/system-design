@@ -18,11 +18,17 @@ import {
   SquareDashed,
   Zap,
 } from 'lucide-react'
+<<<<<<< HEAD:src/features/system-design/canvas/components/CanvasIsometric.tsx
 import { IsometricNodeGraphic } from '@/features/system-design/canvas/components/IsometricNodeGraphic'
 import type { ContextMenuState } from '@/features/system-design/canvas/components/CanvasContextMenu'
 import { ModuleInfoCard } from '@/features/system-design/catalog/components/ModuleInfoCard'
 import { PacketLegend } from '@/features/system-design/canvas/components/PacketLegend'
 import { TrafficLoadControl } from '@/features/system-design/simulation/components/TrafficLoadControl'
+=======
+import { IsometricNodeGraphic } from '@/components/IsometricNodeGraphic'
+import type { ContextMenuState } from '@/components/CanvasContextMenu'
+import { ModuleInfoCard } from '@/components/ModuleInfoCard'
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/CanvasIsometric.tsx
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -64,12 +70,10 @@ interface CanvasIsometricProps {
   isSimActive: boolean
   isPlaying: boolean
   activeStepIndex: number
-  trafficRps: number
   onTogglePlay: () => void
   onStepPrev: () => void
   onStepNext: () => void
   onReplaySim: () => void
-  onTrafficChange: (rps: number) => void
   onAutoLayout: () => void
   onOpenArchitect?: () => void
   onOpenContextMenu: (menu: ContextMenuState) => void
@@ -256,12 +260,10 @@ export function CanvasIsometric({
   isSimActive,
   isPlaying,
   activeStepIndex,
-  trafficRps,
   onTogglePlay,
   onStepPrev,
   onStepNext,
   onReplaySim,
-  onTrafficChange,
   onAutoLayout,
   onOpenArchitect,
   onOpenContextMenu,
@@ -1765,7 +1767,11 @@ export function CanvasIsometric({
 
       {/* Hover Info Card for board nodes */}
       {hoveredNodeId && !dragState && !connectState && !panState && nodeById.get(hoveredNodeId) && (
+<<<<<<< HEAD:src/features/system-design/canvas/components/CanvasIsometric.tsx
         <div className="pointer-events-none absolute bottom-16 left-3 z-30 w-72">
+=======
+        <div className="pointer-events-none absolute bottom-3 left-3 z-30 w-72 sm:left-17">
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/CanvasIsometric.tsx
           <ModuleInfoCard
             type={nodeById.get(hoveredNodeId)!.type}
             node={nodeById.get(hoveredNodeId)!}
@@ -1775,6 +1781,7 @@ export function CanvasIsometric({
         </div>
       )}
 
+<<<<<<< HEAD:src/features/system-design/canvas/components/CanvasIsometric.tsx
       {/* Floating Bottom Grid Legend + Step Capsule (leaves full canvas edge-to-edge) */}
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-wrap items-end justify-between gap-2">
         <PacketLegend />
@@ -1795,6 +1802,8 @@ export function CanvasIsometric({
           </p>
         </div>
       </div>
+=======
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/CanvasIsometric.tsx
     </main>
   )
 }

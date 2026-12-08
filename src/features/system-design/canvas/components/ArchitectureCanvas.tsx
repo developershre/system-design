@@ -18,11 +18,17 @@ import {
   SquareDashed,
   Zap,
 } from 'lucide-react'
+<<<<<<< HEAD:src/features/system-design/canvas/components/ArchitectureCanvas.tsx
 import { ComponentPreview3D } from '@/features/system-design/catalog/components/ComponentPreview3D'
 import type { ContextMenuState } from '@/features/system-design/canvas/components/CanvasContextMenu'
 import { ModuleInfoCard } from '@/features/system-design/catalog/components/ModuleInfoCard'
 import { PacketLegend } from '@/features/system-design/canvas/components/PacketLegend'
 import { TrafficLoadControl } from '@/features/system-design/simulation/components/TrafficLoadControl'
+=======
+import { ComponentPreview3D } from '@/components/ComponentPreview3D'
+import type { ContextMenuState } from '@/components/CanvasContextMenu'
+import { ModuleInfoCard } from '@/components/ModuleInfoCard'
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/ArchitectureCanvas.tsx
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { computeGroupBox, isNodeCenterInsideBounds, NODE_HEIGHT, NODE_WIDTH } from '@/features/system-design/canvas/lib/layout'
@@ -59,12 +65,10 @@ interface ArchitectureCanvasProps {
   isSimActive: boolean
   isPlaying: boolean
   activeStepIndex: number
-  trafficRps: number
   onTogglePlay: () => void
   onStepPrev: () => void
   onStepNext: () => void
   onReplaySim: () => void
-  onTrafficChange: (rps: number) => void
   onAutoLayout: () => void
   onOpenArchitect?: () => void
   onOpenContextMenu: (menu: ContextMenuState) => void
@@ -202,12 +206,10 @@ export function ArchitectureCanvas({
   isSimActive,
   isPlaying,
   activeStepIndex,
-  trafficRps,
   onTogglePlay,
   onStepPrev,
   onStepNext,
   onReplaySim,
-  onTrafficChange,
   onAutoLayout,
   onOpenArchitect,
   onOpenContextMenu,
@@ -1613,7 +1615,11 @@ export function ArchitectureCanvas({
 
       {/* Hover Info Card for board nodes */}
       {hoveredNodeId && !dragState && !connectState && !panState && nodeById.get(hoveredNodeId) && (
+<<<<<<< HEAD:src/features/system-design/canvas/components/ArchitectureCanvas.tsx
         <div className="pointer-events-none absolute bottom-16 left-3 z-30 w-72">
+=======
+        <div className="pointer-events-none absolute bottom-3 left-3 z-30 w-72 sm:left-17">
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/ArchitectureCanvas.tsx
           <ModuleInfoCard
             type={nodeById.get(hoveredNodeId)!.type}
             node={nodeById.get(hoveredNodeId)!}
@@ -1623,6 +1629,7 @@ export function ArchitectureCanvas({
         </div>
       )}
 
+<<<<<<< HEAD:src/features/system-design/canvas/components/ArchitectureCanvas.tsx
       {/* Floating Bottom Grid Legend + Step Capsule */}
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-wrap items-end justify-between gap-2">
         <PacketLegend />
@@ -1642,6 +1649,8 @@ export function ArchitectureCanvas({
           </p>
         </div>
       </div>
+=======
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/ArchitectureCanvas.tsx
     </main>
   )
 }

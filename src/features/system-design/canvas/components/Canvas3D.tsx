@@ -22,11 +22,17 @@ import {
   SquareDashed,
   Zap,
 } from 'lucide-react'
+<<<<<<< HEAD:src/features/system-design/canvas/components/Canvas3D.tsx
 import { ModuleInfoCard } from '@/features/system-design/catalog/components/ModuleInfoCard'
 import type { ContextMenuState } from '@/features/system-design/canvas/components/CanvasContextMenu'
 import { ModuleSvgIcon } from '@/features/system-design/catalog/components/ModuleSvgIcon'
 import { PacketLegend } from '@/features/system-design/canvas/components/PacketLegend'
 import { TrafficLoadControl } from '@/features/system-design/simulation/components/TrafficLoadControl'
+=======
+import { ModuleInfoCard } from '@/components/ModuleInfoCard'
+import type { ContextMenuState } from '@/components/CanvasContextMenu'
+import { ModuleSvgIcon } from '@/components/ModuleSvgIcon'
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/Canvas3D.tsx
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
@@ -78,12 +84,10 @@ interface Canvas3DProps {
   isSimActive: boolean
   isPlaying: boolean
   activeStepIndex: number
-  trafficRps: number
   onTogglePlay: () => void
   onStepPrev: () => void
   onStepNext: () => void
   onReplaySim: () => void
-  onTrafficChange: (rps: number) => void
   onAutoLayout: () => void
   onOpenArchitect?: () => void
   onOpenContextMenu: (menu: ContextMenuState) => void
@@ -127,12 +131,10 @@ export function Canvas3D({
   isSimActive,
   isPlaying,
   activeStepIndex,
-  trafficRps,
   onTogglePlay,
   onStepPrev,
   onStepNext,
   onReplaySim,
-  onTrafficChange,
   onAutoLayout,
   onOpenArchitect,
   onOpenContextMenu,
@@ -1933,6 +1935,7 @@ export function Canvas3D({
       </div>
 
       {/* Right Floating 3D Camera & Scene Style Dock */}
+<<<<<<< HEAD:src/features/system-design/canvas/components/Canvas3D.tsx
       <div className="pointer-events-none absolute right-3 bottom-16 z-20 flex flex-col items-end gap-2">
         <Card className="pointer-events-auto flex-row items-center gap-0 rounded-xl border border-border/80 bg-card/88 p-1 shadow-xs backdrop-blur-md">
           <ToggleGroup
@@ -1963,6 +1966,33 @@ export function Canvas3D({
             ))}
           </ToggleGroup>
         </Card>
+=======
+      <div className="pointer-events-none absolute right-3 bottom-3 z-20 flex flex-col items-end gap-2">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-border/80 bg-card/88 p-1 shadow-xs backdrop-blur-md">
+          {(
+            [
+              { id: 'studio', label: 'Studio', dot: 'bg-amber-100 border-amber-400' },
+              { id: 'cyber', label: 'Dark', dot: 'bg-slate-900 border-sky-400' },
+              { id: 'blueprint', label: 'Blueprint', dot: 'bg-blue-700 border-blue-300' },
+            ] as Array<{ id: SceneStyleId; label: string; dot: string }>
+          ).map((theme) => (
+            <button
+              key={theme.id}
+              type="button"
+              onClick={() => onChangeSceneStyle(theme.id)}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[10.5px] font-medium transition-colors',
+                sceneStyle === theme.id
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <span className={cn('size-2 rounded-full border', theme.dot)} />
+              {theme.label}
+            </button>
+          ))}
+        </div>
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/Canvas3D.tsx
 
         <Card className="pointer-events-auto flex-row items-center gap-0.5 rounded-xl border border-border/80 bg-card/88 p-1 shadow-xs backdrop-blur-md">
           <span className="inline-flex items-center gap-1 px-1.5 font-mono text-[9.5px] text-muted-foreground">
@@ -2352,7 +2382,11 @@ export function Canvas3D({
 
       {/* Hover Info Card for 3D board nodes */}
       {hoveredNodeId && !connectMode && nodeById.get(hoveredNodeId) && (
+<<<<<<< HEAD:src/features/system-design/canvas/components/Canvas3D.tsx
         <div className="pointer-events-none absolute bottom-16 left-3 z-30 w-72">
+=======
+        <div className="pointer-events-none absolute bottom-3 left-3 z-30 w-72 sm:left-17">
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/Canvas3D.tsx
           <ModuleInfoCard
             type={nodeById.get(hoveredNodeId)!.type}
             node={nodeById.get(hoveredNodeId)!}
@@ -2362,6 +2396,7 @@ export function Canvas3D({
         </div>
       )}
 
+<<<<<<< HEAD:src/features/system-design/canvas/components/Canvas3D.tsx
       {/* Floating Bottom Grid Legend + Step Capsule */}
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-wrap items-end justify-between gap-2">
         <PacketLegend />
@@ -2381,6 +2416,8 @@ export function Canvas3D({
           </p>
         </div>
       </div>
+=======
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics):src/components/Canvas3D.tsx
     </main>
   )
 }

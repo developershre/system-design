@@ -1,7 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+<<<<<<< HEAD
 import { DETAIL_LEVEL_META, MODULE_DEFINITIONS } from '../src/features/system-design/catalog/lib/modules.ts'
+=======
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics)
 import type { DesignDetailLevel, GenerationResponse } from '../src/types/design.ts'
+import { callGemini, resolveGeminiConfig } from './gemini.ts'
+import { callOpenRouter, resolveOpenRouterConfig } from './openrouter.ts'
+import { buildPrompt, extractJsonObject, sanitizeUpstreamError } from './prompt.ts'
 
+<<<<<<< HEAD
 const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions'
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models'
 const DEFAULT_OPENROUTER_MODEL = 'openrouter/free'
@@ -153,11 +160,70 @@ async function discoverFreeOpenRouterModels(apiKey: string): Promise<string[]> {
       })
       .map((m) => m.id!.trim())
       .slice(0, 8)
-  } catch {
-    return []
+=======
+type ProviderId = 'openrouter' | 'gemini'
+
+interface ResolvedProvider {
+  provider: ProviderId
+  secrets: string[]
+  call: (userPrompt: string) => Promise<{ text: string; modelUsed: string }>
+}
+
+function resolveProvider(
+  env: Record<string, string | undefined>,
+): ResolvedProvider | { error: string } {
+  const openRouterConfig = resolveOpenRouterConfig(env)
+  const geminiConfig = resolveGeminiConfig(env)
+
+  const requested = (env.AI_PROVIDER || '').trim().toLowerCase()
+  let provider: ProviderId | null = null
+
+  if (requested === 'openrouter' || requested === 'open-router' || requested === 'or') {
+    provider = openRouterConfig ? 'openrouter' : null
+  } else if (requested === 'gemini' || requested === 'google') {
+    provider = geminiConfig ? 'gemini' : null
+  } else if (openRouterConfig) {
+    provider = 'openrouter'
+  } else if (geminiConfig) {
+    provider = 'gemini'
+  }
+
+  if (provider === 'openrouter' && openRouterConfig) {
+    return {
+      provider,
+      secrets: [openRouterConfig.apiKey],
+      call: (userPrompt) => callOpenRouter(openRouterConfig, userPrompt, isValidArchitectureOutput),
+    }
+  }
+
+  if (provider === 'gemini' && geminiConfig) {
+    return {
+      provider,
+      secrets: [geminiConfig.apiKey],
+      call: (userPrompt) => callGemini(geminiConfig, userPrompt),
+    }
+  }
+
+  return {
+    error: requested
+      ? `AI_PROVIDER="${requested}" is not configured. Add the matching API key in .env and restart the server.`
+      : 'No AI provider configured. Set OPENROUTER_API_KEY=your_key in .env to use OpenRouter free models (or GEMINI_API_KEY for Gemini), then restart the server.',
   }
 }
 
+function isValidArchitectureOutput(text: string): boolean {
+  const jsonText = extractJsonObject(text)
+  if (!jsonText) return false
+  try {
+    JSON.parse(jsonText)
+    return true
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics)
+  } catch {
+    return false
+  }
+}
+
+<<<<<<< HEAD
 async function postOpenRouterCompletion(
   config: ResolvedOpenRouterConfig,
   model: string,
@@ -258,6 +324,8 @@ async function callOpenRouter(
   throw new Error(lastError)
 }
 
+=======
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics)
 function sendJson(res: ServerResponse, statusCode: number, body: unknown): void {
   res.statusCode = statusCode
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
@@ -299,6 +367,7 @@ export async function generateArchitecturePayload(
   body: { description?: unknown; detailLevel?: unknown },
   env: Record<string, string | undefined>,
 ): Promise<{ status: number; body: unknown }> {
+<<<<<<< HEAD
   const config = resolveOpenRouterConfig(env)
   if (!config) {
     return {
@@ -308,6 +377,11 @@ export async function generateArchitecturePayload(
           'OpenRouter API key is missing. Add OPENROUTER_API_KEY=your_key in .env and restart the server.',
       },
     }
+=======
+  const provider = resolveProvider(env)
+  if ('error' in provider) {
+    return { status: 503, body: { error: provider.error } }
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics)
   }
 
   const description = typeof body.description === 'string' ? body.description.trim() : ''
@@ -336,13 +410,21 @@ export async function generateArchitecturePayload(
 
   try {
     const userPrompt = buildPrompt(description, detailLevel)
+<<<<<<< HEAD
     const { text: rawText, modelUsed } = await callOpenRouter(config, userPrompt)
+=======
+    const { text: rawText, modelUsed } = await provider.call(userPrompt)
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics)
     const jsonText = extractJsonObject(rawText)
     if (!jsonText) {
       return {
         status: 502,
         body: {
+<<<<<<< HEAD
           error: 'OpenRouter did not return valid architecture JSON. Please try again.',
+=======
+          error: 'The AI model did not return valid architecture JSON. Please try again.',
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics)
         },
       }
     }
@@ -351,17 +433,25 @@ export async function generateArchitecturePayload(
       status: 200,
       body: {
         ...parsed,
+<<<<<<< HEAD
         provider: 'openrouter',
+=======
+        provider: provider.provider,
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics)
         model: modelUsed,
       },
     }
   } catch (err) {
+<<<<<<< HEAD
     const rawMsg =
       err instanceof Error ? err.message : 'Failed to generate architecture with OpenRouter.'
+=======
+    const rawMsg = err instanceof Error ? err.message : 'Failed to generate architecture.'
+>>>>>>> b98ec45 (Add OpenRouter AI support and live simulation metrics)
     return {
       status: 502,
       body: {
-        error: sanitizeUpstreamError(rawMsg, config.apiKey),
+        error: sanitizeUpstreamError(rawMsg, provider.secrets),
       },
     }
   }
