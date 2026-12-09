@@ -70,7 +70,7 @@ function StructureCard({
           <Badge variant="secondary" className="font-mono text-[10px]">
             {label}
           </Badge>
-          <CardTitle className="min-w-0 break-words font-mono text-sm font-semibold">
+          <CardTitle className="min-w-0 warp-break-words font-mono text-sm font-semibold">
             {name}
           </CardTitle>
         </div>
@@ -107,7 +107,7 @@ function ArrayView({ snap }: { snap: ArraySnapshot }) {
         <div className="space-y-4">
           {/* Proportional Bar View for numeric arrays */}
           {allNumeric && (
-            <div className="flex h-32 items-end justify-center gap-2 rounded-xl border border-border/70 bg-gradient-to-b from-muted/60 to-muted/20 px-4 pt-4 pb-2 shadow-inner">
+            <div className="flex h-32 items-end justify-center gap-2 rounded-xl border border-border/70 bg-linear-to-b from-muted/60 to-muted/20 px-4 pt-4 pb-2 shadow-inner">
               {snap.items.map((val, idx) => {
                 const pct = Math.max(
                   14,
@@ -204,7 +204,7 @@ function LinkedListView({ snap }: { snap: LinkedListSnapshot }) {
                 <span className="px-3 py-2 font-semibold">
                   {String(node.value ?? "null")}
                 </span>
-                <span className="border-l border-border/70 bg-muted/40 px-2 py-2 text-[10px] text-muted-foreground">
+                <span className="border-l border-border/70  px-2 py-2 text-[10px] text-muted-foreground">
                   {idx < snap.nodes.length - 1 ? "next" : "null"}
                 </span>
               </div>
@@ -491,10 +491,10 @@ function GraphView({ snap }: { snap: GraphSnapshot }) {
           Empty Graph
         </div>
       ) : (
-        <div className="flex flex-1 flex-col justify-center overflow-x-auto rounded-xl border border-border/70 bg-gradient-to-br from-muted/60 to-muted/20 p-3 shadow-inner">
+        <div className="flex flex-1 flex-col justify-center overflow-x-auto rounded-xl border border-border/70 bg-linear-to-br from-muted/60 to-muted/20 p-3 shadow-inner">
           <svg
             viewBox={`0 0 ${width} ${height}`}
-            className="mx-auto block w-full max-w-[560px] text-foreground"
+            className="mx-auto block w-full max-w-140 text-foreground"
           >
             <defs>
               <marker
@@ -650,7 +650,7 @@ function HashMapView({ snap }: { snap: HashMapSnapshot }) {
                   "flex w-16 shrink-0 items-center justify-center rounded-md border py-1.5 font-mono text-[11px] font-semibold",
                   isTargetBucket
                     ? "border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
-                    : "border-border bg-muted/40 text-muted-foreground",
+                    : "border-border  text-muted-foreground",
                 )}
               >
                 [{idx}]

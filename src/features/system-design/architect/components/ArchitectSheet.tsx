@@ -200,7 +200,7 @@ export function ArchitectSheet({
             {(clientOutput || (hasNodes && liveClientOutput)) && (
               <>
                 <Separator />
-                <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
+                <div className="space-y-2 rounded-lg border border-border  p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-foreground">
                       What Client Device Sees
@@ -273,7 +273,7 @@ export function ArchitectSheet({
                         {flow.map((step, idx) => (
                           <li
                             key={idx}
-                            className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-2 text-[11px] leading-relaxed"
+                            className="flex items-start gap-2 rounded-lg border border-border  p-2 text-[11px] leading-relaxed"
                           >
                             <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono text-[10px] font-semibold text-primary">
                               {idx + 1}

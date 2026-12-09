@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState } from "react";
 import {
   ArrowUpRight,
   Blocks,
@@ -24,55 +24,61 @@ import {
   SquareDashed,
   Sun,
   Trash2,
-} from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from '@/components/ui/sheet'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { BrandLogo } from '@/features/layout/components/BrandLogo'
-import type { SidebarTabId } from '@/features/system-design/layout/components/WorkspaceSidebar'
-import type { ViewMode } from '@/types/design'
-import { cn } from 'cn'
+} from "@/components/ui/sheet";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { BrandLogo } from "@/features/layout/components/BrandLogo";
+import type { SidebarTabId } from "@/features/system-design/layout/components/WorkspaceSidebar";
+import type { ViewMode } from "@/types/design";
+import { cn } from "cn";
 
 interface StudioSideDockProps {
-  activeFileName: string
-  nodeCount: number
-  edgeCount: number
-  fileCount: number
-  isPanelOpen: boolean
-  sidebarTab: SidebarTabId
-  onTogglePanelTab: (tab: SidebarTabId) => void
-  viewMode: ViewMode
-  onChangeViewMode: (mode: ViewMode) => void
-  isArchitectOpen: boolean
-  onToggleArchitect: () => void
-  isInspectorOpen: boolean
-  onToggleInspector: () => void
-  hasSelection: boolean
-  isAreaDrawMode: boolean
-  onToggleAreaDrawMode: () => void
-  isPlaying: boolean
-  hasSimulation: boolean
-  onTogglePlay: () => void
-  onReplaySim: () => void
-  onAutoLayout: () => void
-  onCenterView: () => void
-  onResetAllRoutes: () => void
-  onClearCanvas: () => void
-  onNewFile: () => void
-  onOpenGuide: () => void
-  onOpenExport: () => void
-  isDark: boolean
-  onToggleTheme: () => void
-  onNavigate: (to: '/' | '/system-design' | '/dsa' | '/editor' | '/new') => void
+  activeFileName: string;
+  nodeCount: number;
+  edgeCount: number;
+  fileCount: number;
+  isPanelOpen: boolean;
+  sidebarTab: SidebarTabId;
+  onTogglePanelTab: (tab: SidebarTabId) => void;
+  viewMode: ViewMode;
+  onChangeViewMode: (mode: ViewMode) => void;
+  isArchitectOpen: boolean;
+  onToggleArchitect: () => void;
+  isInspectorOpen: boolean;
+  onToggleInspector: () => void;
+  hasSelection: boolean;
+  isAreaDrawMode: boolean;
+  onToggleAreaDrawMode: () => void;
+  isPlaying: boolean;
+  hasSimulation: boolean;
+  onTogglePlay: () => void;
+  onReplaySim: () => void;
+  onAutoLayout: () => void;
+  onCenterView: () => void;
+  onResetAllRoutes: () => void;
+  onClearCanvas: () => void;
+  onNewFile: () => void;
+  onOpenGuide: () => void;
+  onOpenExport: () => void;
+  isDark: boolean;
+  onToggleTheme: () => void;
+  onNavigate: (
+    to: "/" | "/system-design" | "/dsa" | "/editor" | "/new",
+  ) => void;
 }
 
 function DockIconButton({
@@ -83,12 +89,12 @@ function DockIconButton({
   onClick,
   children,
 }: {
-  label: string
-  active?: boolean
-  badge?: number
-  dot?: boolean
-  onClick: () => void
-  children: React.ReactNode
+  label: string;
+  active?: boolean;
+  badge?: number;
+  dot?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
 }) {
   return (
     <Tooltip>
@@ -97,13 +103,13 @@ function DockIconButton({
           <Button
             type="button"
             size="icon-sm"
-            variant={active ? 'secondary' : 'ghost'}
+            variant={active ? "secondary" : "ghost"}
             aria-label={label}
             aria-pressed={active || undefined}
             onClick={onClick}
             className={cn(
-              'relative size-9 rounded-xl transition-colors',
-              active && 'ring-1 ring-primary/35',
+              "relative size-9 rounded-md transition-colors",
+              active && "ring-1 ring-primary/35",
             )}
           />
         }
@@ -115,7 +121,7 @@ function DockIconButton({
             className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary"
           />
         )}
-        {typeof badge === 'number' && badge > 0 && (
+        {typeof badge === "number" && badge > 0 && (
           <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-muted px-1 font-mono text-[9px] font-semibold text-foreground ring-1 ring-border">
             {badge}
           </span>
@@ -123,7 +129,7 @@ function DockIconButton({
       </TooltipTrigger>
       <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
-  )
+  );
 }
 
 /**
@@ -162,12 +168,12 @@ export function StudioSideDock({
   onToggleTheme,
   onNavigate,
 }: StudioSideDockProps) {
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const runFromMenu = (fn: () => void) => {
-    setMenuOpen(false)
-    fn()
-  }
+    setMenuOpen(false);
+    fn();
+  };
 
   return (
     <>
@@ -189,17 +195,17 @@ export function StudioSideDock({
 
           <DockIconButton
             label="Components Catalog (K)"
-            active={isPanelOpen && sidebarTab === 'components'}
-            onClick={() => onTogglePanelTab('components')}
+            active={isPanelOpen && sidebarTab === "components"}
+            onClick={() => onTogglePanelTab("components")}
           >
             <Blocks className="size-4" aria-hidden="true" />
           </DockIconButton>
 
           <DockIconButton
             label="File Explorer (F)"
-            active={isPanelOpen && sidebarTab === 'files'}
+            active={isPanelOpen && sidebarTab === "files"}
             badge={fileCount}
-            onClick={() => onTogglePanelTab('files')}
+            onClick={() => onTogglePanelTab("files")}
           >
             <FolderTree className="size-4" aria-hidden="true" />
           </DockIconButton>
@@ -226,24 +232,24 @@ export function StudioSideDock({
           {/* Quick View Mode Switchers */}
           <DockIconButton
             label="3D Isometric View (1)"
-            active={viewMode === '3d-iso'}
-            onClick={() => onChangeViewMode('3d-iso')}
+            active={viewMode === "3d-iso"}
+            onClick={() => onChangeViewMode("3d-iso")}
           >
             <Box className="size-4" aria-hidden="true" />
           </DockIconButton>
 
           <DockIconButton
             label="3D Orbit View (2)"
-            active={viewMode === '3d-orbit'}
-            onClick={() => onChangeViewMode('3d-orbit')}
+            active={viewMode === "3d-orbit"}
+            onClick={() => onChangeViewMode("3d-orbit")}
           >
             <Globe className="size-4" aria-hidden="true" />
           </DockIconButton>
 
           <DockIconButton
             label="2D Canvas View (3)"
-            active={viewMode === '2d'}
-            onClick={() => onChangeViewMode('2d')}
+            active={viewMode === "2d"}
+            onClick={() => onChangeViewMode("2d")}
           >
             <Layers className="size-4" aria-hidden="true" />
           </DockIconButton>
@@ -266,7 +272,7 @@ export function StudioSideDock({
           </DockIconButton>
 
           <DockIconButton
-            label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            label={isDark ? "Switch to light mode" : "Switch to dark mode"}
             onClick={onToggleTheme}
           >
             {isDark ? (
@@ -311,66 +317,98 @@ export function StudioSideDock({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => runFromMenu(() => onNavigate('/'))}
+                  onClick={() => runFromMenu(() => onNavigate("/"))}
                   className="h-8 justify-between px-2.5 text-xs"
                 >
                   <span className="flex items-center gap-2">
-                    <Home className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <Home
+                      className="size-3.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
                     Dashboard
                   </span>
-                  <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <ArrowUpRight
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => runFromMenu(() => onNavigate('/system-design'))}
+                  onClick={() =>
+                    runFromMenu(() => onNavigate("/system-design"))
+                  }
                   className="h-8 justify-between px-2.5 text-xs"
                 >
                   <span className="flex items-center gap-2">
-                    <BookOpen className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <BookOpen
+                      className="size-3.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
                     System Design Blueprints
                   </span>
-                  <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <ArrowUpRight
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => runFromMenu(() => onNavigate('/dsa'))}
+                  onClick={() => runFromMenu(() => onNavigate("/dsa"))}
                   className="h-8 justify-between px-2.5 text-xs"
                 >
                   <span className="flex items-center gap-2">
-                    <Code2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <Code2
+                      className="size-3.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
                     DSA Questions
                   </span>
-                  <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <ArrowUpRight
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => runFromMenu(() => onNavigate('/editor'))}
+                  onClick={() => runFromMenu(() => onNavigate("/editor"))}
                   className="h-8 justify-between px-2.5 text-xs"
                 >
                   <span className="flex items-center gap-2">
-                    <Code2 className="size-3.5 text-primary" aria-hidden="true" />
+                    <Code2
+                      className="size-3.5 text-primary"
+                      aria-hidden="true"
+                    />
                     Code Lab Visualizer
                   </span>
-                  <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <ArrowUpRight
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => runFromMenu(() => onNavigate('/new'))}
+                  onClick={() => runFromMenu(() => onNavigate("/new"))}
                   className="h-8 justify-between px-2.5 text-xs"
                 >
                   <span className="flex items-center gap-2">
-                    <FilePlus2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <FilePlus2
+                      className="size-3.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
                     New Sandbox Launcher
                   </span>
-                  <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <ArrowUpRight
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 </Button>
               </div>
             </div>
@@ -388,20 +426,29 @@ export function StudioSideDock({
                 spacing={0}
                 value={[viewMode]}
                 onValueChange={(vals) => {
-                  const next = vals[vals.length - 1] as ViewMode | undefined
-                  if (next) onChangeViewMode(next)
+                  const next = vals[vals.length - 1] as ViewMode | undefined;
+                  if (next) onChangeViewMode(next);
                 }}
                 className="w-full"
               >
-                <ToggleGroupItem value="3d-iso" className="h-8 flex-1 gap-1 text-[11px]">
+                <ToggleGroupItem
+                  value="3d-iso"
+                  className="h-8 flex-1 gap-1 text-[11px]"
+                >
                   <Box className="size-3.5" aria-hidden="true" />
                   3D Iso
                 </ToggleGroupItem>
-                <ToggleGroupItem value="3d-orbit" className="h-8 flex-1 gap-1 text-[11px]">
+                <ToggleGroupItem
+                  value="3d-orbit"
+                  className="h-8 flex-1 gap-1 text-[11px]"
+                >
                   <Globe className="size-3.5" aria-hidden="true" />
                   3D Orbit
                 </ToggleGroupItem>
-                <ToggleGroupItem value="2d" className="h-8 flex-1 gap-1 text-[11px]">
+                <ToggleGroupItem
+                  value="2d"
+                  className="h-8 flex-1 gap-1 text-[11px]"
+                >
                   <Layers className="size-3.5" aria-hidden="true" />
                   2D
                 </ToggleGroupItem>
@@ -417,49 +464,66 @@ export function StudioSideDock({
               </span>
               <Button
                 type="button"
-                variant={isArchitectOpen ? 'secondary' : 'ghost'}
+                variant={isArchitectOpen ? "secondary" : "ghost"}
                 size="sm"
                 onClick={() => runFromMenu(onToggleArchitect)}
                 className="h-8 justify-between px-2.5 text-xs"
               >
                 <span className="flex items-center gap-2">
-                  <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+                  <Sparkles
+                    className="size-3.5 text-primary"
+                    aria-hidden="true"
+                  />
                   AI System Architect
                 </span>
               </Button>
               <Button
                 type="button"
-                variant={isPanelOpen && sidebarTab === 'components' ? 'secondary' : 'ghost'}
+                variant={
+                  isPanelOpen && sidebarTab === "components"
+                    ? "secondary"
+                    : "ghost"
+                }
                 size="sm"
-                onClick={() => runFromMenu(() => onTogglePanelTab('components'))}
+                onClick={() =>
+                  runFromMenu(() => onTogglePanelTab("components"))
+                }
                 className="h-8 justify-between px-2.5 text-xs"
               >
                 <span className="flex items-center gap-2">
                   <Blocks className="size-3.5" aria-hidden="true" />
                   Components Catalog
                 </span>
-                <Badge variant="outline" className="h-4 px-1 font-mono text-[9px]">
+                <Badge
+                  variant="outline"
+                  className="h-4 px-1 font-mono text-[9px]"
+                >
                   K
                 </Badge>
               </Button>
               <Button
                 type="button"
-                variant={isPanelOpen && sidebarTab === 'files' ? 'secondary' : 'ghost'}
+                variant={
+                  isPanelOpen && sidebarTab === "files" ? "secondary" : "ghost"
+                }
                 size="sm"
-                onClick={() => runFromMenu(() => onTogglePanelTab('files'))}
+                onClick={() => runFromMenu(() => onTogglePanelTab("files"))}
                 className="h-8 justify-between px-2.5 text-xs"
               >
                 <span className="flex items-center gap-2">
                   <FolderTree className="size-3.5" aria-hidden="true" />
                   File Explorer ({fileCount})
                 </span>
-                <Badge variant="outline" className="h-4 px-1 font-mono text-[9px]">
+                <Badge
+                  variant="outline"
+                  className="h-4 px-1 font-mono text-[9px]"
+                >
                   F
                 </Badge>
               </Button>
               <Button
                 type="button"
-                variant={isInspectorOpen ? 'secondary' : 'ghost'}
+                variant={isInspectorOpen ? "secondary" : "ghost"}
                 size="sm"
                 onClick={() => runFromMenu(onToggleInspector)}
                 className="h-8 justify-between px-2.5 text-xs"
@@ -468,7 +532,10 @@ export function StudioSideDock({
                   <SlidersHorizontal className="size-3.5" aria-hidden="true" />
                   Properties Inspector
                 </span>
-                <Badge variant="outline" className="h-4 px-1 font-mono text-[9px]">
+                <Badge
+                  variant="outline"
+                  className="h-4 px-1 font-mono text-[9px]"
+                >
                   I
                 </Badge>
               </Button>
@@ -483,7 +550,10 @@ export function StudioSideDock({
                   <BookOpen className="size-3.5" aria-hidden="true" />
                   Component Guide
                 </span>
-                <Badge variant="outline" className="h-4 px-1 font-mono text-[9px]">
+                <Badge
+                  variant="outline"
+                  className="h-4 px-1 font-mono text-[9px]"
+                >
                   H
                 </Badge>
               </Button>
@@ -510,9 +580,14 @@ export function StudioSideDock({
                   ) : (
                     <Play className="size-3.5" aria-hidden="true" />
                   )}
-                  {isPlaying ? 'Pause Traffic Simulation' : 'Play Traffic Simulation'}
+                  {isPlaying
+                    ? "Pause Traffic Simulation"
+                    : "Play Traffic Simulation"}
                 </span>
-                <Badge variant="outline" className="h-4 px-1 font-mono text-[9px]">
+                <Badge
+                  variant="outline"
+                  className="h-4 px-1 font-mono text-[9px]"
+                >
                   Space
                 </Badge>
               </Button>
@@ -538,7 +613,10 @@ export function StudioSideDock({
                   <LayoutGrid className="size-3.5" aria-hidden="true" />
                   Auto-Layout Topology
                 </span>
-                <Badge variant="outline" className="h-4 px-1 font-mono text-[9px]">
+                <Badge
+                  variant="outline"
+                  className="h-4 px-1 font-mono text-[9px]"
+                >
                   L
                 </Badge>
               </Button>
@@ -553,22 +631,28 @@ export function StudioSideDock({
                   <LocateFixed className="size-3.5" aria-hidden="true" />
                   Center / Fit Camera
                 </span>
-                <Badge variant="outline" className="h-4 px-1 font-mono text-[9px]">
+                <Badge
+                  variant="outline"
+                  className="h-4 px-1 font-mono text-[9px]"
+                >
                   C
                 </Badge>
               </Button>
               <Button
                 type="button"
-                variant={isAreaDrawMode ? 'secondary' : 'ghost'}
+                variant={isAreaDrawMode ? "secondary" : "ghost"}
                 size="sm"
                 onClick={() => runFromMenu(onToggleAreaDrawMode)}
                 className="h-8 justify-between px-2.5 text-xs"
               >
                 <span className="flex items-center gap-2">
                   <SquareDashed className="size-3.5" aria-hidden="true" />
-                  {isAreaDrawMode ? 'Exit Zone Draw Mode' : 'Draw Area Zone'}
+                  {isAreaDrawMode ? "Exit Zone Draw Mode" : "Draw Area Zone"}
                 </span>
-                <Badge variant="outline" className="h-4 px-1 font-mono text-[9px]">
+                <Badge
+                  variant="outline"
+                  className="h-4 px-1 font-mono text-[9px]"
+                >
                   G
                 </Badge>
               </Button>
@@ -625,7 +709,7 @@ export function StudioSideDock({
               onClick={onToggleTheme}
               className="h-8.5 justify-between px-3 text-xs"
             >
-              <span>{isDark ? 'Dark Theme' : 'Light Theme'}</span>
+              <span>{isDark ? "Dark Theme" : "Light Theme"}</span>
               {isDark ? (
                 <Sun className="size-3.5" aria-hidden="true" />
               ) : (
@@ -636,5 +720,5 @@ export function StudioSideDock({
         </SheetContent>
       </Sheet>
     </>
-  )
+  );
 }

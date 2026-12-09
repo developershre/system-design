@@ -11,12 +11,12 @@ import {
   Plus,
   Sparkles,
   TrendingUp,
-} from 'lucide-react'
-import { ComponentPreview3D } from '@/features/system-design/catalog/components/ComponentPreview3D'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+} from "lucide-react";
+import { ComponentPreview3D } from "@/features/system-design/catalog/components/ComponentPreview3D";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -24,33 +24,36 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { MODULE_DEFINITIONS, MODULE_MAP } from '@/features/system-design/catalog/lib/modules'
-import type { SimulationReport } from '@/features/system-design/simulation/lib/simulator'
-import { cn } from 'cn'
-import type { DesignNode, ModuleType } from '@/types/design'
+} from "@/components/ui/dialog";
+import {
+  MODULE_DEFINITIONS,
+  MODULE_MAP,
+} from "@/features/system-design/catalog/lib/modules";
+import type { SimulationReport } from "@/features/system-design/simulation/lib/simulator";
+import { cn } from "cn";
+import type { DesignNode, ModuleType } from "@/types/design";
 
 export interface GuideTarget {
-  type: ModuleType
-  nodeId?: string
+  type: ModuleType;
+  nodeId?: string;
 }
 
 interface ComponentGuideDialogProps {
-  target: GuideTarget | null
-  onClose: () => void
-  onSelectType: (type: ModuleType) => void
-  nodeById: Map<string, DesignNode>
-  simulation: SimulationReport
-  onAddNode: (type: ModuleType) => void
-  onFocusNode: (nodeId: string) => void
+  target: GuideTarget | null;
+  onClose: () => void;
+  onSelectType: (type: ModuleType) => void;
+  nodeById: Map<string, DesignNode>;
+  simulation: SimulationReport;
+  onAddNode: (type: ModuleType) => void;
+  onFocusNode: (nodeId: string) => void;
 }
 
 const CATEGORY_DISPLAY = {
-  core: 'Core Building Block',
-  aws: 'AWS Cloud',
-  devops: 'DevOps & Infrastructure',
-  automation: 'Automation & AI',
-} as const
+  core: "Core Building Block",
+  aws: "AWS Cloud",
+  devops: "DevOps & Infrastructure",
+  automation: "Automation & AI",
+} as const;
 
 export function ComponentGuideDialog({
   target,
@@ -61,21 +64,26 @@ export function ComponentGuideDialog({
   onAddNode,
   onFocusNode,
 }: ComponentGuideDialogProps) {
-  if (!target) return null
+  if (!target) return null;
 
-  const def = MODULE_MAP[target.type]
-  const boardNode = target.nodeId ? nodeById.get(target.nodeId) : undefined
-  const telemetry = boardNode ? simulation.nodeTelemetry[boardNode.id] : undefined
+  const def = MODULE_MAP[target.type];
+  const boardNode = target.nodeId ? nodeById.get(target.nodeId) : undefined;
+  const telemetry = boardNode
+    ? simulation.nodeTelemetry[boardNode.id]
+    : undefined;
 
-  const currentIdx = MODULE_DEFINITIONS.findIndex((m) => m.type === def.type)
+  const currentIdx = MODULE_DEFINITIONS.findIndex((m) => m.type === def.type);
   const prevDef =
-    MODULE_DEFINITIONS[(currentIdx - 1 + MODULE_DEFINITIONS.length) % MODULE_DEFINITIONS.length]
-  const nextDef = MODULE_DEFINITIONS[(currentIdx + 1) % MODULE_DEFINITIONS.length]
+    MODULE_DEFINITIONS[
+      (currentIdx - 1 + MODULE_DEFINITIONS.length) % MODULE_DEFINITIONS.length
+    ];
+  const nextDef =
+    MODULE_DEFINITIONS[(currentIdx + 1) % MODULE_DEFINITIONS.length];
 
   const exampleTools = def.examples
-    .split(',')
+    .split(",")
     .map((item) => item.trim())
-    .filter(Boolean)
+    .filter(Boolean);
 
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
@@ -90,7 +98,10 @@ export function ComponentGuideDialog({
                 <DialogTitle className="text-base font-bold text-foreground">
                   {def.label}
                 </DialogTitle>
-                <Badge variant="secondary" className={cn('text-[10px]', def.badgeClass)}>
+                <Badge
+                  variant="secondary"
+                  className={cn("text-[10px]", def.badgeClass)}
+                >
                   {CATEGORY_DISPLAY[def.category]}
                 </Badge>
               </div>
@@ -109,18 +120,22 @@ export function ComponentGuideDialog({
 
         <div className="space-y-4 text-xs">
           {/* Live Health Status if inspecting a placed board node */}
-          {telemetry && telemetry.health !== 'healthy' && (
+          {telemetry && telemetry.health !== "healthy" && (
             <Alert
-              variant={telemetry.health === 'bottleneck' ? 'destructive' : 'default'}
+              variant={
+                telemetry.health === "bottleneck" ? "destructive" : "default"
+              }
               className={cn(
-                'rounded-xl',
-                telemetry.health !== 'bottleneck' &&
-                  'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+                "rounded-xl",
+                telemetry.health !== "bottleneck" &&
+                  "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
               )}
             >
               <AlertTriangle className="size-4" />
               <AlertTitle className="text-xs font-semibold">
-                {telemetry.health === 'bottleneck' ? 'Bottleneck detected' : 'Scaling warning'}
+                {telemetry.health === "bottleneck"
+                  ? "Bottleneck detected"
+                  : "Scaling warning"}
               </AlertTitle>
               <AlertDescription className="text-[11px] text-current opacity-90">
                 {telemetry.reason}
@@ -130,11 +145,13 @@ export function ComponentGuideDialog({
 
           {/* Custom Board Node Description if provided */}
           {boardNode && boardNode.desc && boardNode.desc !== def.role && (
-            <div className="rounded-xl border border-border bg-muted/40 px-3 py-2">
+            <div className="rounded-xl border border-border  px-3 py-2">
               <div className="font-mono text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                 Role in this architecture
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-foreground">{boardNode.desc}</p>
+              <p className="mt-1 text-xs leading-relaxed text-foreground">
+                {boardNode.desc}
+              </p>
             </div>
           )}
 
@@ -144,7 +161,9 @@ export function ComponentGuideDialog({
               <Lightbulb className="size-4 shrink-0" />
               <span>In Simple Words (Everyday Analogy)</span>
             </div>
-            <p className="mt-1.5 leading-relaxed text-foreground/90">{def.simpleAnalogy}</p>
+            <p className="mt-1.5 leading-relaxed text-foreground/90">
+              {def.simpleAnalogy}
+            </p>
           </div>
 
           {/* What it does + How it works */}
@@ -152,7 +171,9 @@ export function ComponentGuideDialog({
             <Card className="gap-2.5 rounded-xl border border-border bg-muted/25 p-4 shadow-none">
               <CardHeader className="flex flex-row items-center gap-2 p-0">
                 <BookOpen className="size-3.5 text-primary" />
-                <CardTitle className="text-sm font-semibold">What It Does</CardTitle>
+                <CardTitle className="text-sm font-semibold">
+                  What It Does
+                </CardTitle>
               </CardHeader>
               <CardContent className="p-0 text-xs leading-relaxed text-muted-foreground">
                 {def.purpose}
@@ -162,7 +183,9 @@ export function ComponentGuideDialog({
             <Card className="gap-2.5 rounded-xl border border-border bg-muted/25 p-4 shadow-none">
               <CardHeader className="flex flex-row items-center gap-2 p-0">
                 <Cpu className="size-3.5 text-primary" />
-                <CardTitle className="text-sm font-semibold">How It Works</CardTitle>
+                <CardTitle className="text-sm font-semibold">
+                  How It Works
+                </CardTitle>
               </CardHeader>
               <CardContent className="p-0 text-xs leading-relaxed text-muted-foreground">
                 {def.howItWorks}
@@ -174,7 +197,9 @@ export function ComponentGuideDialog({
           <Card className="gap-2.5 rounded-xl border border-border bg-card p-4 shadow-none">
             <CardHeader className="flex flex-row items-center gap-2 p-0">
               <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-              <CardTitle className="text-sm font-semibold">When To Use It</CardTitle>
+              <CardTitle className="text-sm font-semibold">
+                When To Use It
+              </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <ul className="space-y-2 text-xs text-muted-foreground">
@@ -193,15 +218,19 @@ export function ComponentGuideDialog({
             <Card className="gap-2.5 rounded-xl border border-border bg-card p-4 shadow-none">
               <CardHeader className="flex flex-row items-center gap-2 p-0">
                 <Link2 className="size-3.5 text-indigo-500" />
-                <CardTitle className="text-sm font-semibold">Commonly Connects With</CardTitle>
+                <CardTitle className="text-sm font-semibold">
+                  Commonly Connects With
+                </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-wrap gap-2 p-0">
                 {def.connectsWith.map((partnerLabel) => {
                   const matched = MODULE_DEFINITIONS.find(
                     (m) =>
                       m.label.toLowerCase() === partnerLabel.toLowerCase() ||
-                      m.label.toLowerCase().includes(partnerLabel.toLowerCase()),
-                  )
+                      m.label
+                        .toLowerCase()
+                        .includes(partnerLabel.toLowerCase()),
+                  );
                   return matched ? (
                     <Button
                       key={partnerLabel}
@@ -214,10 +243,14 @@ export function ComponentGuideDialog({
                       {matched.label}
                     </Button>
                   ) : (
-                    <Badge key={partnerLabel} variant="secondary" className="text-[10.5px]">
+                    <Badge
+                      key={partnerLabel}
+                      variant="secondary"
+                      className="text-[10.5px]"
+                    >
                       {partnerLabel}
                     </Badge>
-                  )
+                  );
                 })}
               </CardContent>
             </Card>
@@ -286,8 +319,8 @@ export function ComponentGuideDialog({
                 size="sm"
                 className="gap-1.5 text-xs"
                 onClick={() => {
-                  onFocusNode(boardNode.id)
-                  onClose()
+                  onFocusNode(boardNode.id);
+                  onClose();
                 }}
               >
                 <LocateFixed className="size-3.5" />
@@ -299,8 +332,8 @@ export function ComponentGuideDialog({
               size="sm"
               className="gap-1.5 text-xs"
               onClick={() => {
-                onAddNode(def.type)
-                onClose()
+                onAddNode(def.type);
+                onClose();
               }}
             >
               <Plus className="size-3.5" />
@@ -310,5 +343,5 @@ export function ComponentGuideDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

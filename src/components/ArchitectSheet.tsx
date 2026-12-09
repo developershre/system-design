@@ -1,36 +1,36 @@
-import { Loader2, Play, Sparkles } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
+import { Loader2, Play, Sparkles } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from '@/components/ui/sheet'
-import { Textarea } from '@/components/ui/textarea'
-import { STARTER_PROMPTS } from '@/lib/generator'
-import { DETAIL_LEVEL_META } from '@/lib/modules'
-import { cn } from 'cn'
-import type { DesignDetailLevel } from '@/types/design'
+} from "@/components/ui/sheet";
+import { Textarea } from "@/components/ui/textarea";
+import { STARTER_PROMPTS } from "@/lib/generator";
+import { DETAIL_LEVEL_META } from "@/lib/modules";
+import { cn } from "cn";
+import type { DesignDetailLevel } from "@/types/design";
 
 interface ArchitectSheetProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  prompt: string
-  onPromptChange: (value: string) => void
-  detailLevel: DesignDetailLevel
-  onDetailLevelChange: (level: DesignDetailLevel) => void
-  onGenerate: () => void
-  isGenerating: boolean
-  error: string | null
-  summary: string
-  flow: string[]
-  modelUsed?: string
-  provider?: string
-  hasNodes: boolean
-  onReplaySim: () => void
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  prompt: string;
+  onPromptChange: (value: string) => void;
+  detailLevel: DesignDetailLevel;
+  onDetailLevelChange: (level: DesignDetailLevel) => void;
+  onGenerate: () => void;
+  isGenerating: boolean;
+  error: string | null;
+  summary: string;
+  flow: string[];
+  modelUsed?: string;
+  provider?: string;
+  hasNodes: boolean;
+  onReplaySim: () => void;
 }
 
 export function ArchitectSheet({
@@ -52,21 +52,30 @@ export function ArchitectSheet({
 }: ArchitectSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-full overflow-y-auto p-0 sm:max-w-md">
+      <SheetContent
+        side="left"
+        className="w-full overflow-y-auto p-0 sm:max-w-md"
+      >
         <SheetHeader className="border-b border-border px-4 py-3.5">
           <div className="flex items-center gap-2">
             <Sparkles className="size-4 text-primary" />
-            <SheetTitle className="text-sm font-semibold">AI Architect — Generate Design</SheetTitle>
+            <SheetTitle className="text-sm font-semibold">
+              AI Architect — Generate Design
+            </SheetTitle>
           </div>
           <SheetDescription className="text-xs">
-            Describe your system and pick Low, Mid, or High level to generate the architecture.
+            Describe your system and pick Low, Mid, or High level to generate
+            the architecture.
           </SheetDescription>
         </SheetHeader>
 
         <div className="space-y-4 p-4">
           {/* Prompt Box */}
           <div className="space-y-2">
-            <label htmlFor="architect-prompt" className="text-xs font-medium text-foreground">
+            <label
+              htmlFor="architect-prompt"
+              className="text-xs font-medium text-foreground"
+            >
               1. Describe your app or system
             </label>
             <Textarea
@@ -74,9 +83,9 @@ export function ArchitectSheet({
               value={prompt}
               onChange={(e) => onPromptChange(e.target.value)}
               onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                  e.preventDefault()
-                  onGenerate()
+                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                  e.preventDefault();
+                  onGenerate();
                 }
               }}
               placeholder="Describe users, features, integrations, AWS/Kubernetes services, n8n automations, traffic scale..."
@@ -96,7 +105,7 @@ export function ArchitectSheet({
                   key={idea.id}
                   type="button"
                   onClick={() => onPromptChange(idea.prompt)}
-                  className="rounded-lg border border-border bg-muted/40 px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
+                  className="rounded-lg border border-border  px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent"
                 >
                   {idea.title}
                 </button>
@@ -110,24 +119,29 @@ export function ArchitectSheet({
               2. How do you want the design generated?
             </span>
             <div className="space-y-1.5">
-              {(['low', 'mid', 'high'] as DesignDetailLevel[]).map((lvl) => {
-                const active = detailLevel === lvl
-                const meta = DETAIL_LEVEL_META[lvl]
+              {(["low", "mid", "high"] as DesignDetailLevel[]).map((lvl) => {
+                const active = detailLevel === lvl;
+                const meta = DETAIL_LEVEL_META[lvl];
                 return (
                   <button
                     key={lvl}
                     type="button"
                     onClick={() => onDetailLevelChange(lvl)}
                     className={cn(
-                      'w-full rounded-xl border p-2.5 text-left transition-all',
+                      "w-full rounded-xl border p-2.5 text-left transition-all",
                       active
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                        : 'border-border bg-background hover:border-primary/40',
+                        ? "border-primary bg-primary/5 ring-1 ring-primary/30"
+                        : "border-border bg-background hover:border-primary/40",
                     )}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-foreground">{meta.label}</span>
-                      <Badge variant={active ? 'default' : 'secondary'} className="text-[10px]">
+                      <span className="text-xs font-semibold text-foreground">
+                        {meta.label}
+                      </span>
+                      <Badge
+                        variant={active ? "default" : "secondary"}
+                        className="text-[10px]"
+                      >
                         {meta.badge}
                       </Badge>
                     </div>
@@ -135,7 +149,7 @@ export function ArchitectSheet({
                       {meta.description}
                     </p>
                   </button>
-                )
+                );
               })}
             </div>
           </div>
@@ -177,11 +191,18 @@ export function ArchitectSheet({
                   <span className="text-xs font-semibold text-foreground">
                     Architecture Summary
                   </span>
-                  <Badge variant="outline" className="max-w-[55%] truncate text-[10px]">
-                    {modelUsed ? `via ${provider ?? 'AI'} · ${modelUsed}` : 'AI Generated'}
+                  <Badge
+                    variant="outline"
+                    className="max-w-[55%] truncate text-[10px]"
+                  >
+                    {modelUsed
+                      ? `via ${provider ?? "AI"} · ${modelUsed}`
+                      : "AI Generated"}
                   </Badge>
                 </div>
-                <p className="text-xs leading-relaxed text-muted-foreground">{summary}</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {summary}
+                </p>
 
                 {flow.length > 0 && (
                   <div className="space-y-2">
@@ -196,8 +217,8 @@ export function ArchitectSheet({
                           variant="outline"
                           className="gap-1"
                           onClick={() => {
-                            onReplaySim()
-                            onOpenChange(false)
+                            onReplaySim();
+                            onOpenChange(false);
                           }}
                         >
                           <Play className="size-3" />
@@ -226,5 +247,5 @@ export function ArchitectSheet({
         </div>
       </SheetContent>
     </Sheet>
-  )
+  );
 }
