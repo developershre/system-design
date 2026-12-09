@@ -72,7 +72,7 @@ interface StudioSideDockProps {
   onOpenExport: () => void
   isDark: boolean
   onToggleTheme: () => void
-  onNavigate: (to: '/' | '/system-design' | '/dsa' | '/data-structures' | '/new') => void
+  onNavigate: (to: '/' | '/system-design' | '/dsa' | '/editor' | '/new') => void
 }
 
 function DockIconButton({
@@ -350,7 +350,7 @@ export function StudioSideDock({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => runFromMenu(() => onNavigate('/data-structures'))}
+                  onClick={() => runFromMenu(() => onNavigate('/editor'))}
                   className="h-8 justify-between px-2.5 text-xs"
                 >
                   <span className="flex items-center gap-2">

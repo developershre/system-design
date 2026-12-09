@@ -26,7 +26,7 @@ export function AcademyFooter() {
           <Link to="/dsa" className="transition-colors hover:text-foreground">
             DSA Questions
           </Link>
-          <Link to="/data-structures" className="transition-colors hover:text-foreground">
+          <Link to="/editor" className="transition-colors hover:text-foreground">
             Code Lab
           </Link>
           <Link to="/new" className="transition-colors hover:text-foreground">

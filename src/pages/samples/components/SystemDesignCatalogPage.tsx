@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -24,10 +24,10 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { BlueprintContextMenu } from '@/features/home/components/AcademyContextMenus'
-import { AcademyFooter } from '@/features/home/components/AcademyFooter'
-import { AppTopNav } from '@/features/home/components/AppTopNav'
-import { SamplePreviewDialog } from '@/features/home/components/SamplePreviewDialog'
+import { BlueprintContextMenu } from '@/features/layout/components/AcademyContextMenus'
+import { AcademyFooter } from '@/features/layout/components/AcademyFooter'
+import { AppTopNav } from '@/features/layout/components/AppTopNav'
+import { SamplePreviewDialog } from '@/features/layout/components/SamplePreviewDialog'
 import { lessonKeyForArch } from '@/features/learning/curriculum'
 import {
   type SampleCategory,
@@ -38,6 +38,7 @@ import { DETAIL_LEVEL_META, MODULE_MAP } from '@/features/system-design/catalog/
 import { useWorkspace } from '@/features/workspace/WorkspaceContext'
 import { useSamplePreviewsQuery } from '@/features/workspace/queries/useWorkspaceQueries'
 import type { DesignDetailLevel } from '@/types/design'
+import { cn } from 'cn'
 
 const SAMPLE_CATEGORIES: Array<'All' | SampleCategory> = [
   'All',
@@ -126,11 +127,9 @@ export function SystemDesignCatalogPage() {
                 <Sparkles className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 AI Architect
               </Button>
-              <Link to="/new">
-                <Button type="button" size="sm" className="gap-1.5 text-xs">
-                  <Plus className="size-3.5" aria-hidden="true" />
-                  New Sandbox
-                </Button>
+              <Link to="/new" className={cn(buttonVariants({ size: 'sm', className: 'gap-1.5 text-xs' }))}>
+                <Plus className="size-3.5" aria-hidden="true" />
+                New Sandbox
               </Link>
             </div>
           </section>
@@ -144,6 +143,7 @@ export function SystemDesignCatalogPage() {
                   type="button"
                   size="xs"
                   variant={selectedCategory === category ? 'default' : 'outline'}
+                  aria-pressed={selectedCategory === category}
                   onClick={() => setSelectedCategory(category)}
                   className="h-7.5 px-2.5 text-[11px]"
                 >
@@ -170,7 +170,7 @@ export function SystemDesignCatalogPage() {
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Clear search"
-                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   >
                     <X className="size-3.5" aria-hidden="true" />
                   </button>
@@ -180,6 +180,7 @@ export function SystemDesignCatalogPage() {
               <div className="flex items-center gap-2">
                 <span className="text-xs font-medium text-muted-foreground">Depth:</span>
                 <ToggleGroup
+                  aria-label="Blueprint detail depth"
                   variant="outline"
                   size="sm"
                   spacing={0}
@@ -240,116 +241,118 @@ export function SystemDesignCatalogPage() {
                     onToggleComplete={() => toggleLessonComplete(key)}
                     onOpenPairedProblem={(problemId) =>
                       void navigate({
-                        to: '/data-structures',
+                        to: '/editor',
                         search: { problem: problemId, mode: 'solution' },
                       })
                     }
                   >
                     <Card className="academy-hover-card h-full">
-                    <CardHeader>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <Badge variant="outline" className="font-mono text-[10px]">
-                            BP {String(idx + 1).padStart(2, '0')}
-                          </Badge>
-                          <Badge variant="secondary" className="text-[10px]">
-                            {starter.category}
-                          </Badge>
-                          <span className="font-mono text-[10px] text-muted-foreground">
-                            {starter.defaultRps.toLocaleString()} rps
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => toggleLessonComplete(key)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                        >
-                          {isDone ? (
-                            <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                          ) : (
-                            <Circle className="size-3.5" aria-hidden="true" />
-                          )}
-                          <span>{isDone ? 'Completed' : 'Mark done'}</span>
-                        </button>
-                      </div>
-                      <CardTitle className="font-heading text-base font-bold">
-                        {starter.title}
-                      </CardTitle>
-                      <CardDescription className="text-xs leading-relaxed">
-                        {starter.tagline}
-                      </CardDescription>
-                    </CardHeader>
-
-                    <CardContent className="space-y-4">
-                      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/30 p-2.5">
-                        {previewNodes.map((node, index) => (
-                          <div key={node.id} className="flex items-center gap-1">
-                            <span
-                              title={MODULE_MAP[node.type]?.label ?? node.name}
-                              className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-medium text-foreground"
-                            >
-                              <ModuleSvgIcon type={node.type} className="size-3" />
-                              <span>{node.name}</span>
+                      <CardHeader>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              BP {String(idx + 1).padStart(2, '0')}
+                            </Badge>
+                            <Badge variant="secondary" className="text-[10px]">
+                              {starter.category}
+                            </Badge>
+                            <span className="font-mono text-[10px] text-muted-foreground">
+                              {starter.defaultRps.toLocaleString()} rps
                             </span>
-                            {index < previewNodes.length - 1 && (
-                              <span className="text-[10px] text-muted-foreground">→</span>
-                            )}
                           </div>
-                        ))}
-                      </div>
-
-                      {preview?.clientOutput && (
-                        <div className="rounded-xl border border-border bg-muted/20 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                          <span className="inline-flex items-center gap-1 font-semibold text-foreground">
-                            <CheckCircle2 className="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                            Client receives:{' '}
-                          </span>
-                          {preview.clientOutput}
-                        </div>
-                      )}
-
-                      {starter.pairedProblemId && starter.pairedProblemTitle && (
-                        <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-1.5 text-[11px]">
-                          <span className="min-w-0 text-muted-foreground">
-                            Related DSA:{' '}
-                            <span className="font-medium text-foreground">
-                              {starter.pairedProblemTitle}
-                            </span>
-                          </span>
-                          <Link
-                            to="/data-structures"
-                            search={{ problem: starter.pairedProblemId, mode: 'solution' }}
-                            className="inline-flex shrink-0 items-center gap-1 font-semibold text-foreground hover:underline"
+                          <button
+                            type="button"
+                            onClick={() => toggleLessonComplete(key)}
+                            aria-pressed={isDone}
+                            aria-label={isDone ? `Mark ${starter.title} not done` : `Mark ${starter.title} done`}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
                           >
-                            <Code2 className="size-3" aria-hidden="true" />
-                            Code Lab
-                          </Link>
+                            {isDone ? (
+                              <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                            ) : (
+                              <Circle className="size-3.5" aria-hidden="true" />
+                            )}
+                            <span>{isDone ? 'Completed' : 'Mark done'}</span>
+                          </button>
                         </div>
-                      )}
-                    </CardContent>
+                        <CardTitle className="font-heading text-base font-bold">
+                          {starter.title}
+                        </CardTitle>
+                        <CardDescription className="text-xs leading-relaxed">
+                          {starter.tagline}
+                        </CardDescription>
+                      </CardHeader>
 
-                    <CardFooter className="mt-auto justify-between gap-2 border-t border-border py-3">
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="ghost"
-                        onClick={() => setInspectedSample(starter)}
-                        className="gap-1.5 px-2 text-xs"
-                      >
-                        <Eye className="size-3.5" aria-hidden="true" />
-                        Inspect Flow
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => openArchLab(starter.id, starter.defaultRps)}
-                        className="gap-1.5 text-xs"
-                      >
-                        <span>Open in 3D Studio</span>
-                        <ArrowRight className="size-3.5" aria-hidden="true" />
-                      </Button>
-                    </CardFooter>
-                  </Card>
+                      <CardContent className="space-y-4">
+                        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/30 p-2.5">
+                          {previewNodes.map((node, index) => (
+                            <div key={node.id} className="flex items-center gap-1">
+                              <span
+                                title={MODULE_MAP[node.type]?.label ?? node.name}
+                                className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-medium text-foreground"
+                              >
+                                <ModuleSvgIcon type={node.type} className="size-3" />
+                                <span>{node.name}</span>
+                              </span>
+                              {index < previewNodes.length - 1 && (
+                                <span className="text-[10px] text-muted-foreground">→</span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        {preview?.clientOutput && (
+                          <div className="rounded-xl border border-border bg-muted/20 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                            <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                              <CheckCircle2 className="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                              Client receives:{' '}
+                            </span>
+                            {preview.clientOutput}
+                          </div>
+                        )}
+
+                        {starter.pairedProblemId && starter.pairedProblemTitle && (
+                          <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-1.5 text-[11px]">
+                            <span className="min-w-0 text-muted-foreground">
+                              Related DSA:{' '}
+                              <span className="font-medium text-foreground">
+                                {starter.pairedProblemTitle}
+                              </span>
+                            </span>
+                            <Link
+                              to="/editor"
+                              search={{ problem: starter.pairedProblemId, mode: 'solution' }}
+                              className="inline-flex shrink-0 items-center gap-1 font-semibold text-foreground hover:underline"
+                            >
+                              <Code2 className="size-3" aria-hidden="true" />
+                              Code Lab
+                            </Link>
+                          </div>
+                        )}
+                      </CardContent>
+
+                      <CardFooter className="mt-auto justify-between gap-2 border-t border-border py-3">
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => setInspectedSample(starter)}
+                          className="gap-1.5 px-2 text-xs"
+                        >
+                          <Eye className="size-3.5" aria-hidden="true" />
+                          Inspect Flow
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => openArchLab(starter.id, starter.defaultRps)}
+                          className="gap-1.5 text-xs"
+                        >
+                          <span>Open in 3D Studio</span>
+                          <ArrowRight className="size-3.5" aria-hidden="true" />
+                        </Button>
+                      </CardFooter>
+                    </Card>
                   </BlueprintContextMenu>
                 )
               })}

@@ -1,11 +1,12 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import { ArrowRight, BookOpen, Box, Code2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { AcademyFooter } from '@/features/home/components/AcademyFooter'
-import { AppTopNav } from '@/features/home/components/AppTopNav'
+import { AcademyFooter } from '@/features/layout/components/AcademyFooter'
+import { AppTopNav } from '@/features/layout/components/AppTopNav'
 import { WorkspaceProvider } from '@/features/workspace/WorkspaceContext'
+import { cn } from 'cn'
 
 export function RootLayout() {
   return (
@@ -43,29 +44,21 @@ export function NotFoundPage() {
             of the interactive labs below.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-            <Link to="/">
-              <Button type="button" className="gap-1.5">
-                Back to Overview
-                <ArrowRight className="size-3.5" />
-              </Button>
+            <Link to="/" className={cn(buttonVariants({ className: 'gap-1.5' }))}>
+              Back to Overview
+              <ArrowRight className="size-3.5" />
             </Link>
-            <Link to="/system-design">
-              <Button type="button" variant="outline" className="gap-1.5">
-                <BookOpen className="size-3.5" />
-                System Design
-              </Button>
+            <Link to="/system-design" className={cn(buttonVariants({ variant: 'outline', className: 'gap-1.5' }))}>
+              <BookOpen className="size-3.5" />
+              System Design
             </Link>
-            <Link to="/dsa">
-              <Button type="button" variant="outline" className="gap-1.5">
-                <Code2 className="size-3.5" />
-                DSA Questions
-              </Button>
+            <Link to="/dsa" className={cn(buttonVariants({ variant: 'outline', className: 'gap-1.5' }))}>
+              <Code2 className="size-3.5" />
+              DSA Questions
             </Link>
-            <Link to="/studio">
-              <Button type="button" variant="ghost" className="gap-1.5">
-                <Box className="size-3.5" />
-                3D Studio
-              </Button>
+            <Link to="/studio" className={cn(buttonVariants({ variant: 'ghost', className: 'gap-1.5' }))}>
+              <Box className="size-3.5" />
+              3D Studio
             </Link>
           </div>
         </section>

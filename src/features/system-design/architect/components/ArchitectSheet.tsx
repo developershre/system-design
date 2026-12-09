@@ -1,41 +1,41 @@
-import { AlertCircle, Loader2, Play, Sparkles } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { Separator } from '@/components/ui/separator'
+import { AlertCircle, Loader2, Play, Sparkles } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from '@/components/ui/sheet'
-import { Textarea } from '@/components/ui/textarea'
-import { STARTER_PROMPTS } from '@/features/system-design/architect/lib/generator'
-import { DETAIL_LEVEL_META } from '@/features/system-design/catalog/lib/modules'
-import { cn } from 'cn'
-import type { DesignDetailLevel } from '@/types/design'
+} from "@/components/ui/sheet";
+import { Textarea } from "@/components/ui/textarea";
+import { STARTER_PROMPTS } from "@/features/system-design/architect/lib/generator";
+import { DETAIL_LEVEL_META } from "@/features/system-design/catalog/lib/modules";
+import { cn } from "cn";
+import type { DesignDetailLevel } from "@/types/design";
 
 interface ArchitectSheetProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  prompt: string
-  onPromptChange: (value: string) => void
-  detailLevel: DesignDetailLevel
-  onDetailLevelChange: (level: DesignDetailLevel) => void
-  onGenerate: () => void
-  isGenerating: boolean
-  error: string | null
-  summary: string
-  clientOutput: string
-  liveClientOutput: string
-  hasClientReturnPath: boolean
-  flow: string[]
-  hasNodes: boolean
-  onReplaySim: () => void
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  prompt: string;
+  onPromptChange: (value: string) => void;
+  detailLevel: DesignDetailLevel;
+  onDetailLevelChange: (level: DesignDetailLevel) => void;
+  onGenerate: () => void;
+  isGenerating: boolean;
+  error: string | null;
+  summary: string;
+  clientOutput: string;
+  liveClientOutput: string;
+  hasClientReturnPath: boolean;
+  flow: string[];
+  hasNodes: boolean;
+  onReplaySim: () => void;
 }
 
 export function ArchitectSheet({
@@ -58,14 +58,20 @@ export function ArchitectSheet({
 }: ArchitectSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="flex w-full flex-col p-0 sm:max-w-md">
+      <SheetContent
+        side="left"
+        className="flex w-full flex-col p-0 sm:max-w-md"
+      >
         <SheetHeader className="shrink-0 border-b border-border px-4 py-3.5">
           <div className="flex items-center gap-2">
             <Sparkles className="size-4 text-primary" />
-            <SheetTitle className="text-sm font-semibold">AI Architect — Generate Design</SheetTitle>
+            <SheetTitle className="text-sm font-semibold">
+              AI Architect — Generate Design
+            </SheetTitle>
           </div>
           <SheetDescription className="text-xs">
-            Describe your system and pick Low, Mid, or High level to generate the architecture.
+            Describe your system and pick Low, Mid, or High level to generate
+            the architecture.
           </SheetDescription>
         </SheetHeader>
 
@@ -73,7 +79,10 @@ export function ArchitectSheet({
           <div className="space-y-4 p-4">
             {/* Prompt Box */}
             <div className="space-y-2">
-              <Label htmlFor="architect-prompt" className="text-xs font-medium text-foreground">
+              <Label
+                htmlFor="architect-prompt"
+                className="text-xs font-medium text-foreground"
+              >
                 1. Describe your app or system
               </Label>
               <Textarea
@@ -81,9 +90,9 @@ export function ArchitectSheet({
                 value={prompt}
                 onChange={(e) => onPromptChange(e.target.value)}
                 onKeyDown={(e) => {
-                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                    e.preventDefault()
-                    onGenerate()
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    onGenerate();
                   }
                 }}
                 placeholder="Describe users, features, integrations, AWS/Kubernetes services, n8n automations, traffic scale..."
@@ -119,9 +128,9 @@ export function ArchitectSheet({
                 2. How do you want the design generated?
               </span>
               <div className="space-y-1.5">
-                {(['low', 'mid', 'high'] as DesignDetailLevel[]).map((lvl) => {
-                  const active = detailLevel === lvl
-                  const meta = DETAIL_LEVEL_META[lvl]
+                {(["low", "mid", "high"] as DesignDetailLevel[]).map((lvl) => {
+                  const active = detailLevel === lvl;
+                  const meta = DETAIL_LEVEL_META[lvl];
                   return (
                     <Card
                       key={lvl}
@@ -129,23 +138,26 @@ export function ArchitectSheet({
                       tabIndex={0}
                       onClick={() => onDetailLevelChange(lvl)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          onDetailLevelChange(lvl)
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onDetailLevelChange(lvl);
                         }
                       }}
                       className={cn(
-                        'cursor-pointer gap-3 rounded-xl border p-3 text-left transition-all',
+                        "cursor-pointer gap-3 rounded-xl border p-3 text-left transition-all",
                         active
-                          ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                          : 'border-border bg-background hover:border-primary/40',
+                          ? "border-primary bg-primary/5 ring-1 ring-primary/30"
+                          : "border-border bg-background hover:border-primary/40",
                       )}
                     >
                       <CardHeader className="flex flex-row items-center justify-between gap-2 p-0">
                         <CardTitle className="text-sm font-semibold text-foreground">
                           {meta.label}
                         </CardTitle>
-                        <Badge variant={active ? 'default' : 'secondary'} className="text-[10px]">
+                        <Badge
+                          variant={active ? "default" : "secondary"}
+                          className="text-[10px]"
+                        >
                           {meta.badge}
                         </Badge>
                       </CardHeader>
@@ -153,7 +165,7 @@ export function ArchitectSheet({
                         {meta.description}
                       </CardContent>
                     </Card>
-                  )
+                  );
                 })}
               </div>
             </div>
@@ -194,10 +206,12 @@ export function ArchitectSheet({
                       What Client Device Sees
                     </span>
                     <Badge
-                      variant={hasClientReturnPath ? 'outline' : 'destructive'}
+                      variant={hasClientReturnPath ? "outline" : "destructive"}
                       className="text-[10px]"
                     >
-                      {hasClientReturnPath ? 'Closed-Loop Response' : 'Missing Return Path'}
+                      {hasClientReturnPath
+                        ? "Closed-Loop Response"
+                        : "Missing Return Path"}
                     </Badge>
                   </div>
                   {clientOutput && (
@@ -207,7 +221,9 @@ export function ArchitectSheet({
                   )}
                   {hasNodes && liveClientOutput && (
                     <p className="text-[11px] leading-relaxed text-muted-foreground">
-                      <span className="font-semibold text-foreground/80">Live board: </span>
+                      <span className="font-semibold text-foreground/80">
+                        Live board:{" "}
+                      </span>
                       {liveClientOutput}
                     </p>
                   )}
@@ -227,7 +243,9 @@ export function ArchitectSheet({
                       AI Generated
                     </Badge>
                   </div>
-                  <p className="text-xs leading-relaxed text-muted-foreground">{summary}</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {summary}
+                  </p>
 
                   {flow.length > 0 && (
                     <div className="space-y-2">
@@ -242,8 +260,8 @@ export function ArchitectSheet({
                             variant="outline"
                             className="gap-1"
                             onClick={() => {
-                              onReplaySim()
-                              onOpenChange(false)
+                              onReplaySim();
+                              onOpenChange(false);
                             }}
                           >
                             <Play className="size-3" />
@@ -273,5 +291,5 @@ export function ArchitectSheet({
         </ScrollArea>
       </SheetContent>
     </Sheet>
-  )
+  );
 }

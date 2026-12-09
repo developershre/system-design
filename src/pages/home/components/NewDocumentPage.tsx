@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -30,10 +30,10 @@ import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { BlueprintContextMenu } from '@/features/home/components/AcademyContextMenus'
-import { AcademyFooter } from '@/features/home/components/AcademyFooter'
-import { AppTopNav } from '@/features/home/components/AppTopNav'
-import { SamplePreviewDialog } from '@/features/home/components/SamplePreviewDialog'
+import { BlueprintContextMenu } from '@/features/layout/components/AcademyContextMenus'
+import { AcademyFooter } from '@/features/layout/components/AcademyFooter'
+import { AppTopNav } from '@/features/layout/components/AppTopNav'
+import { SamplePreviewDialog } from '@/features/layout/components/SamplePreviewDialog'
 import {
   type SampleCategory,
   type StarterPromptIdea,
@@ -72,6 +72,18 @@ const AI_PRESETS = [
     name: 'Enterprise RAG Copilot',
     prompt:
       'An AI knowledge copilot with document ingestion workers, vector embeddings index, semantic cache, LLM gateway, and streaming SSE markdown citations returned to the browser.',
+  },
+  {
+    label: 'Ride Sharing',
+    name: 'Ride Sharing Platform',
+    prompt:
+      'A global ride sharing system with live geospatial matching, Redis driver location caches, WebSocket trip updates, dispatch queues, Postgres trip ledgers, and instant payment receipts returned to rider and driver apps.',
+  },
+  {
+    label: 'IoT Telemetry',
+    name: 'IoT Telemetry Platform',
+    prompt:
+      'A fleet-scale IoT platform using MQTT device gateways, authenticated ingestion, Kafka event buffers, stream processors, time-series storage, and threshold alerts pushed back to operations dashboards.',
   },
 ] as const
 
@@ -175,12 +187,10 @@ export function NewDocumentPage() {
                 saved workspace JSON file.
               </p>
             </div>
-            <Link to="/system-design" className="shrink-0">
-              <Button type="button" variant="outline" size="sm" className="gap-1.5 text-xs">
-                <BookOpen className="size-3.5" aria-hidden="true" />
-                <span>All System Design Blueprints</span>
-                <ArrowRight className="size-3.5" aria-hidden="true" />
-              </Button>
+            <Link to="/system-design" className={cn(buttonVariants({ variant: 'outline', size: 'sm', className: 'shrink-0 gap-1.5 text-xs' }))}>
+              <BookOpen className="size-3.5" aria-hidden="true" />
+              <span>All System Design Blueprints</span>
+              <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
           </section>
 
@@ -635,7 +645,7 @@ export function NewDocumentPage() {
                       }
                       onOpenPairedProblem={(problemId) =>
                         void navigate({
-                          to: '/data-structures',
+                          to: '/editor',
                           search: { problem: problemId, mode: 'solution' },
                         })
                       }

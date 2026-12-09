@@ -28,7 +28,7 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -52,9 +52,9 @@ import type {
   DifficultyLevel,
   ProblemTopic,
 } from '@/features/data-structures/types'
-import { DsaProblemContextMenu } from '@/features/home/components/AcademyContextMenus'
-import { AcademyFooter } from '@/features/home/components/AcademyFooter'
-import { AppTopNav } from '@/features/home/components/AppTopNav'
+import { DsaProblemContextMenu } from '@/features/layout/components/AcademyContextMenus'
+import { AcademyFooter } from '@/features/layout/components/AcademyFooter'
+import { AppTopNav } from '@/features/layout/components/AppTopNav'
 import { lessonKeyForProblem } from '@/features/learning/curriculum'
 import { useWorkspace } from '@/features/workspace/WorkspaceContext'
 import { cn } from 'cn'
@@ -139,7 +139,7 @@ const problemTableColumns = problemTableHelper.columns([
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <Link
-              to="/data-structures"
+              to="/editor"
               search={{ problem: p.id, mode: 'solution' }}
               className="font-semibold text-foreground hover:underline"
             >
@@ -189,16 +189,12 @@ const problemTableColumns = problemTableHelper.columns([
       const p = info.row.original
       return (
         <div className="flex items-center justify-end gap-1.5">
-          <Link to="/data-structures" search={{ problem: p.id, mode: 'starter' }}>
-            <Button type="button" size="xs" variant="ghost" className="text-[11px]">
-              Starter
-            </Button>
+          <Link to="/editor" search={{ problem: p.id, mode: 'starter' }} className={cn(buttonVariants({ variant: 'ghost', size: 'xs', className: 'text-[11px]' }))}>
+            Starter
           </Link>
-          <Link to="/data-structures" search={{ problem: p.id, mode: 'solution' }}>
-            <Button type="button" size="xs" variant="outline" className="gap-1 text-[11px]">
-              Solve
-              <ArrowRight className="size-3" aria-hidden="true" />
-            </Button>
+          <Link to="/editor" search={{ problem: p.id, mode: 'solution' }} className={cn(buttonVariants({ variant: 'outline', size: 'xs', className: 'gap-1 text-[11px]' }))}>
+            Solve
+            <ArrowRight className="size-3" aria-hidden="true" />
           </Link>
         </div>
       )
@@ -280,12 +276,10 @@ export function DsaQuestionsPage() {
               </p>
             </div>
 
-            <Link to="/data-structures" className="shrink-0">
-              <Button type="button" size="sm" className="gap-1.5 text-xs">
-                <Code2 className="size-3.5" aria-hidden="true" />
-                Open Code Lab
-                <ArrowRight className="size-3.5" aria-hidden="true" />
-              </Button>
+            <Link to="/editor" className={cn(buttonVariants({ size: 'sm', className: 'shrink-0 gap-1.5 text-xs' }))}>
+              <Code2 className="size-3.5" aria-hidden="true" />
+              Open Code Lab
+              <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
           </section>
 
@@ -309,7 +303,7 @@ export function DsaQuestionsPage() {
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Clear search"
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   >
                     <X className="size-3.5" aria-hidden="true" />
                   </button>
@@ -324,6 +318,7 @@ export function DsaQuestionsPage() {
                       type="button"
                       size="xs"
                       variant={selectedDifficulty === diff ? 'secondary' : 'outline'}
+                      aria-pressed={selectedDifficulty === diff}
                       onClick={() => setSelectedDifficulty(diff)}
                       className="h-7.5 px-2.5 text-[11px]"
                     >
@@ -366,6 +361,7 @@ export function DsaQuestionsPage() {
                   type="button"
                   size="xs"
                   variant={selectedTopic === topic ? 'default' : 'outline'}
+                  aria-pressed={selectedTopic === topic}
                   onClick={() => setSelectedTopic(topic)}
                   className="h-7 px-2.5 text-[11px]"
                 >
@@ -453,7 +449,7 @@ export function DsaQuestionsPage() {
                         isSolved={completedSet.has(key)}
                         onOpenLab={(mode) =>
                           void navigate({
-                            to: '/data-structures',
+                            to: '/editor',
                             search: { problem: p.id, mode },
                           })
                         }
@@ -486,7 +482,7 @@ export function DsaQuestionsPage() {
                     isSolved={isDone}
                     onOpenLab={(mode) =>
                       void navigate({
-                        to: '/data-structures',
+                        to: '/editor',
                         search: { problem: problem.id, mode },
                       })
                     }
@@ -496,98 +492,98 @@ export function DsaQuestionsPage() {
                     }
                   >
                     <Card className="academy-hover-card h-full">
-                    <CardHeader>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <Badge variant="outline" className="font-mono text-[10px]">
-                            LC #{problem.lcNumber}
-                          </Badge>
-                          <Badge variant="secondary" className="text-[10px]">
-                            {problem.topic}
-                          </Badge>
-                          <Badge
-                            variant="outline"
-                            className={cn('text-[10px]', difficultyBadgeClass(problem.difficulty))}
-                          >
-                            {problem.difficulty}
-                          </Badge>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => toggleLessonComplete(key)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                        >
-                          {isDone ? (
-                            <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                          ) : (
-                            <Circle className="size-3.5" aria-hidden="true" />
-                          )}
-                          <span>{isDone ? 'Solved' : 'Mark solved'}</span>
-                        </button>
-                      </div>
-                      <CardTitle className="font-heading text-base font-bold">
-                        {problem.title}
-                      </CardTitle>
-                      <CardDescription className="text-xs leading-relaxed">
-                        {problem.description}
-                      </CardDescription>
-                    </CardHeader>
-
-                    <CardContent className="space-y-4">
-                      <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
-                        <Badge variant="outline">Time: {problem.timeComplexity}</Badge>
-                        <Badge variant="outline">Space: {problem.spaceComplexity}</Badge>
-                      </div>
-                      <div className="space-y-1 rounded-xl border border-border bg-muted/25 p-3 font-mono text-[10.5px]">
-                        <div className="text-muted-foreground">
-                          <span className="font-semibold text-foreground/85">In: </span>
-                          {problem.exampleInput}
-                        </div>
-                        <div className="text-muted-foreground">
-                          <span className="font-semibold text-foreground/85">Out: </span>
-                          {problem.exampleOutput}
-                        </div>
-                      </div>
-
-                      {problem.pairedArchitectureTitle && problem.pairedArchitectureId && (
-                        <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2 text-[11px]">
-                          <span className="min-w-0 text-muted-foreground">
-                            System class:{' '}
-                            <span className="font-medium text-foreground">
-                              {problem.pairedArchitectureTitle}
-                            </span>
-                          </span>
+                      <CardHeader>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              LC #{problem.lcNumber}
+                            </Badge>
+                            <Badge variant="secondary" className="text-[10px]">
+                              {problem.topic}
+                            </Badge>
+                            <Badge
+                              variant="outline"
+                              className={cn('text-[10px]', difficultyBadgeClass(problem.difficulty))}
+                            >
+                              {problem.difficulty}
+                            </Badge>
+                          </div>
                           <button
                             type="button"
-                            onClick={() => createSampleAndOpen(problem.pairedArchitectureId!, 'mid', 15000)}
-                            className="shrink-0 font-semibold text-foreground hover:underline"
+                            onClick={() => toggleLessonComplete(key)}
+                            aria-pressed={isDone}
+                            aria-label={isDone ? `Mark ${problem.title} unsolved` : `Mark ${problem.title} solved`}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
                           >
-                            Open 3D Studio
+                            {isDone ? (
+                              <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                            ) : (
+                              <Circle className="size-3.5" aria-hidden="true" />
+                            )}
+                            <span>{isDone ? 'Solved' : 'Mark solved'}</span>
                           </button>
                         </div>
-                      )}
-                    </CardContent>
+                        <CardTitle className="font-heading text-base font-bold">
+                          {problem.title}
+                        </CardTitle>
+                        <CardDescription className="text-xs leading-relaxed">
+                          {problem.description}
+                        </CardDescription>
+                      </CardHeader>
 
-                    <CardFooter className="mt-auto justify-between gap-2 border-t border-border py-3">
-                      <Link
-                        to="/data-structures"
-                        search={{ problem: problem.id, mode: 'starter' }}
-                      >
-                        <Button type="button" size="xs" variant="ghost" className="text-xs">
+                      <CardContent className="space-y-4">
+                        <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
+                          <Badge variant="outline">Time: {problem.timeComplexity}</Badge>
+                          <Badge variant="outline">Space: {problem.spaceComplexity}</Badge>
+                        </div>
+                        <div className="space-y-1 rounded-xl border border-border bg-muted/25 p-3 font-mono text-[10.5px]">
+                          <div className="text-muted-foreground">
+                            <span className="font-semibold text-foreground/85">In: </span>
+                            {problem.exampleInput}
+                          </div>
+                          <div className="text-muted-foreground">
+                            <span className="font-semibold text-foreground/85">Out: </span>
+                            {problem.exampleOutput}
+                          </div>
+                        </div>
+
+                        {problem.pairedArchitectureTitle && problem.pairedArchitectureId && (
+                          <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2 text-[11px]">
+                            <span className="min-w-0 text-muted-foreground">
+                              System class:{' '}
+                              <span className="font-medium text-foreground">
+                                {problem.pairedArchitectureTitle}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => createSampleAndOpen(problem.pairedArchitectureId!, 'mid', 15000)}
+                              className="shrink-0 font-semibold text-foreground hover:underline"
+                            >
+                              Open 3D Studio
+                            </button>
+                          </div>
+                        )}
+                      </CardContent>
+
+                      <CardFooter className="mt-auto justify-between gap-2 border-t border-border py-3">
+                        <Link
+                          to="/editor"
+                          search={{ problem: problem.id, mode: 'starter' }}
+                          className={cn(buttonVariants({ variant: 'ghost', size: 'xs', className: 'text-xs' }))}
+                        >
                           Practice Starter
-                        </Button>
-                      </Link>
-                      <Link
-                        to="/data-structures"
-                        search={{ problem: problem.id, mode: 'solution' }}
-                      >
-                        <Button type="button" size="sm" className="gap-1.5 text-xs">
+                        </Link>
+                        <Link
+                          to="/editor"
+                          search={{ problem: problem.id, mode: 'solution' }}
+                          className={cn(buttonVariants({ size: 'sm', className: 'gap-1.5 text-xs' }))}
+                        >
                           <span>Open in Code Lab</span>
                           <ArrowRight className="size-3.5" aria-hidden="true" />
-                        </Button>
-                      </Link>
-                    </CardFooter>
-                  </Card>
+                        </Link>
+                      </CardFooter>
+                    </Card>
                   </DsaProblemContextMenu>
                 )
               })}

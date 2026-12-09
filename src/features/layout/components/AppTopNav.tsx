@@ -1,14 +1,27 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
 import { Moon, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BrandLogo } from '@/features/layout/components/BrandLogo'
 import { useWorkspace } from '@/features/workspace/WorkspaceContext'
+import { cn } from 'cn'
+
+const NAV_LINKS = [
+  { to: '/', label: 'Dashboard' },
+  { to: '/system-design', label: 'System Design' },
+  { to: '/dsa', label: 'DSA' },
+  { to: '/editor', label: 'Code Lab' },
+  { to: '/studio', label: 'Studio' },
+] as const
 
 /**
- * Minimal shared Academy header with Brand home link and light/dark theme toggle.
+ * Shared Academy header: brand home link, primary navigation, theme toggle.
  */
 export function AppTopNav() {
   const { isDark, toggleTheme } = useWorkspace()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+
+  const isActive = (to: string) =>
+    to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`)
 
   return (
     <header className="sticky top-0 z-30 shrink-0 border-b border-border bg-background/92 backdrop-blur-xl">
@@ -23,6 +36,7 @@ export function AppTopNav() {
         {/* Academy Brand (links back to Dashboard) */}
         <Link
           to="/"
+          aria-label="SysDSA Academy — Dashboard"
           className="group flex shrink-0 items-center gap-2.5 text-left transition-opacity hover:opacity-90"
         >
           <div className="flex size-8.5 shrink-0 items-center justify-center rounded-xl border border-border bg-card p-0.5 shadow-2xs transition-transform group-hover:scale-[1.03]">
@@ -37,6 +51,34 @@ export function AppTopNav() {
             </span>
           </div>
         </Link>
+
+        {/* Primary Navigation */}
+        <nav
+          aria-label="Primary"
+          className="min-w-0 flex-1 overflow-x-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
+        >
+          <ul className="flex items-center gap-1">
+            {NAV_LINKS.map(({ to, label }) => {
+              const active = isActive(to)
+              return (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'inline-flex shrink-0 items-center rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors',
+                      active
+                        ? 'bg-muted text-foreground'
+                        : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+                    )}
+                  >
+                    {label}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
 
         {/* Right Action: Theme Toggle */}
         <div className="flex shrink-0 items-center">

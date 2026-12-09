@@ -237,12 +237,14 @@
   font-weight: 700;
   letter-spacing: -0.045em;
   line-height: 1.04;
+  text-wrap: balance;
 }
 
 .academy-copy {
   max-width: 62ch;
   font-size: 0.96rem;
   line-height: 1.68;
+  text-wrap: pretty;
 }
 
 .academy-section-title {
@@ -250,6 +252,7 @@
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.18;
+  text-wrap: balance;
 }
 
 .academy-page [data-slot="card"] {
@@ -338,5 +341,152 @@
 
   .academy-copy {
     font-size: 0.875rem;
+  }
+}
+
+/* ── Code Lab syntax palette ───────────────────────────────────────────────
+   Scoped to .code-editor (the Code Lab left pane). The highlight layer sits
+   behind a transparent textarea, so these colours must stay legible on both
+   --card (#fff) and dark --card (#0b1222). */
+.code-editor {
+  --tok-plain: var(--foreground);
+  --tok-comment: #64748b;
+  --tok-keyword: #6d28d9;
+  --tok-control: #be185d;
+  --tok-constant: #b45309;
+  --tok-number: #b45309;
+  --tok-string: #047857;
+  --tok-template: #0f766e;
+  --tok-function: #1d4ed8;
+  --tok-class: #0369a1;
+  --tok-property: #0e7490;
+  --tok-regex: #be185d;
+  --tok-operator: #475569;
+  --tok-punctuation: #64748b;
+  --code-line-cursor: color-mix(in oklab, var(--primary) 9%, transparent);
+  --code-line-exec: color-mix(in oklab, #22c55e 15%, transparent);
+  --code-line-exec-bar: #10b981;
+}
+
+.dark .code-editor {
+  --tok-comment: #7f93ad;
+  --tok-keyword: #c4b5fd;
+  --tok-control: #f9a8d4;
+  --tok-constant: #fbbf24;
+  --tok-number: #fbbf24;
+  --tok-string: #6ee7b7;
+  --tok-template: #5eead4;
+  --tok-function: #93c5fd;
+  --tok-class: #7dd3fc;
+  --tok-property: #67e8f9;
+  --tok-regex: #f9a8d4;
+  --tok-operator: #cbd5e1;
+  --tok-punctuation: #94a3b8;
+}
+
+.code-editor .tok-plain {
+  color: var(--tok-plain);
+}
+
+.code-editor .tok-comment {
+  color: var(--tok-comment);
+  font-style: italic;
+}
+
+.code-editor .tok-keyword {
+  color: var(--tok-keyword);
+  font-weight: 500;
+}
+
+.code-editor .tok-control {
+  color: var(--tok-control);
+  font-weight: 500;
+}
+
+.code-editor .tok-constant,
+.code-editor .tok-number {
+  color: var(--tok-number);
+}
+
+.code-editor .tok-string {
+  color: var(--tok-string);
+}
+
+.code-editor .tok-template {
+  color: var(--tok-template);
+}
+
+.code-editor .tok-function {
+  color: var(--tok-function);
+}
+
+.code-editor .tok-class {
+  color: var(--tok-class);
+}
+
+.code-editor .tok-property {
+  color: var(--tok-property);
+}
+
+.code-editor .tok-regex {
+  color: var(--tok-regex);
+}
+
+.code-editor .tok-operator {
+  color: var(--tok-operator);
+}
+
+.code-editor .tok-punctuation {
+  color: var(--tok-punctuation);
+}
+
+/* Line bands carry the layer's horizontal padding themselves: the <pre> has
+   none, so each line's content box lines up exactly with the textarea's. */
+.code-editor .code-line {
+  position: relative;
+  padding-inline: 0.75rem;
+}
+
+.code-editor .code-line--cursor {
+  background-color: var(--code-line-cursor);
+}
+
+.code-editor .code-line--exec {
+  background-color: var(--code-line-exec);
+  box-shadow: inset 2px 0 0 var(--code-line-exec-bar);
+}
+
+.code-editor .code-line--cursor.code-line--exec {
+  background-color: color-mix(in oklab, #22c55e 9%, var(--code-line-cursor));
+}
+
+.code-editor .code-line--error {
+  background-color: color-mix(in oklab, var(--destructive) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--destructive);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-editor .code-line {
+    transition: none;
+  }
+}
+
+/* Collapsible panels (Base UI): while animating, the primitive writes a
+   measured pixel value into --collapsible-panel-height and flips it back to
+   `auto` when idle. The starting/ending rules provide the 0-height endpoints,
+   so `height` has two interpolable states to transition between. */
+[data-slot='collapsible-panel'] {
+  height: var(--collapsible-panel-height, auto);
+  transition: height 0.2s ease;
+}
+
+[data-slot='collapsible-panel'][data-starting-style],
+[data-slot='collapsible-panel'][data-ending-style] {
+  height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='collapsible-panel'] {
+    transition: none;
   }
 }

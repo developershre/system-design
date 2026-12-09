@@ -34,7 +34,7 @@ import {
   type SortingState,
 } from '@tanstack/react-table'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -59,10 +59,10 @@ import {
   BlueprintContextMenu,
   DsaProblemContextMenu,
   SandboxFileContextMenu,
-} from '@/features/home/components/AcademyContextMenus'
-import { AcademyFooter } from '@/features/home/components/AcademyFooter'
-import { AppTopNav } from '@/features/home/components/AppTopNav'
-import { SamplePreviewDialog } from '@/features/home/components/SamplePreviewDialog'
+} from '@/features/layout/components/AcademyContextMenus'
+import { AcademyFooter } from '@/features/layout/components/AcademyFooter'
+import { AppTopNav } from '@/features/layout/components/AppTopNav'
+import { SamplePreviewDialog } from '@/features/layout/components/SamplePreviewDialog'
 import {
   lessonKeyForArch,
   lessonKeyForProblem,
@@ -421,11 +421,12 @@ export function HomePage() {
                   <Sparkles className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   AI Architect
                 </Button>
-                <Link to="/new">
-                  <Button type="button" size="sm" variant="outline" className="gap-1.5 text-xs">
-                    <FilePlus2 className="size-3.5" aria-hidden="true" />
-                    New Sandbox
-                  </Button>
+                <Link
+                  to="/new"
+                  className={cn(buttonVariants({ size: 'sm', className: 'gap-1.5 text-xs' }))}
+                >
+                  <FilePlus2 className="size-3.5" aria-hidden="true" />
+                  New Sandbox
                 </Link>
               </div>
             </div>
@@ -442,10 +443,9 @@ export function HomePage() {
                 )}
               >
                 <div className="flex items-start justify-between gap-4">
-                  <button
-                    type="button"
-                    onClick={() => selectTrack('system-design')}
-                    aria-pressed={activeTrack === 'system-design'}
+                  <Link
+                    to="/"
+                    search={{}}
                     className="flex flex-1 items-start gap-3.5 text-left"
                   >
                     <div
@@ -474,12 +474,20 @@ export function HomePage() {
                         sandboxes · 3D traffic &amp; sharding simulation
                       </p>
                     </div>
-                  </button>
+                  </Link>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                   <div className="flex items-center gap-2.5">
-                    <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+                    <div
+                      role="progressbar"
+                      aria-label="System Design blueprints completed"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={archPct}
+                      aria-valuetext={`${archDoneCount} of ${sampleEntries.length} blueprints completed`}
+                      className="h-1.5 w-20 overflow-hidden rounded-full bg-muted"
+                    >
                       <div
                         style={{ width: `${Math.max(4, archPct)}%` }}
                         className="h-full rounded-full bg-emerald-500"
@@ -495,16 +503,18 @@ export function HomePage() {
                       type="button"
                       size="xs"
                       variant={activeTrack === 'system-design' ? 'secondary' : 'outline'}
+                      aria-pressed={activeTrack === 'system-design'}
                       onClick={() => selectTrack('system-design')}
                       className="text-xs"
                     >
                       {activeTrack === 'system-design' ? 'Viewing Below' : 'Show Blueprints'}
                     </Button>
-                    <Link to="/system-design">
-                      <Button type="button" size="xs" className="gap-1 text-xs">
-                        <span>Blueprints Page</span>
-                        <ArrowRight className="size-3" aria-hidden="true" />
-                      </Button>
+                    <Link
+                      to="/system-design"
+                      className={cn(buttonVariants({ size: 'xs', className: 'gap-1 text-xs' }))}
+                    >
+                      <span>Blueprints Page</span>
+                      <ArrowRight className="size-3" aria-hidden="true" />
                     </Link>
                   </div>
                 </div>
@@ -520,10 +530,9 @@ export function HomePage() {
                 )}
               >
                 <div className="flex items-start justify-between gap-4">
-                  <button
-                    type="button"
-                    onClick={() => selectTrack('dsa')}
-                    aria-pressed={activeTrack === 'dsa'}
+                  <Link
+                    to="/"
+                    search={{ track: 'dsa' }}
                     className="flex flex-1 items-start gap-3.5 text-left"
                   >
                     <div
@@ -552,12 +561,20 @@ export function HomePage() {
                         with Big-O efficiency scoring
                       </p>
                     </div>
-                  </button>
+                  </Link>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                   <div className="flex items-center gap-2.5">
-                    <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+                    <div
+                      role="progressbar"
+                      aria-label="DSA questions solved"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={dsaPct}
+                      aria-valuetext={`${dsaDoneCount} of ${DS_PROBLEMS.length} questions solved`}
+                      className="h-1.5 w-20 overflow-hidden rounded-full bg-muted"
+                    >
                       <div
                         style={{ width: `${Math.max(4, dsaPct)}%` }}
                         className="h-full rounded-full bg-emerald-500"
@@ -573,16 +590,15 @@ export function HomePage() {
                       type="button"
                       size="xs"
                       variant={activeTrack === 'dsa' ? 'secondary' : 'outline'}
+                      aria-pressed={activeTrack === 'dsa'}
                       onClick={() => selectTrack('dsa')}
                       className="text-xs"
                     >
                       {activeTrack === 'dsa' ? 'Viewing Below' : 'Show Questions'}
                     </Button>
-                    <Link to="/dsa">
-                      <Button type="button" size="xs" className="gap-1 text-xs">
-                        <span>Questions Page</span>
-                        <ArrowRight className="size-3" aria-hidden="true" />
-                      </Button>
+                    <Link to="/dsa" className={cn(buttonVariants({ size: 'xs', className: 'gap-1 text-xs' }))}>
+                      <span>Questions Page</span>
+                      <ArrowRight className="size-3" aria-hidden="true" />
                     </Link>
                   </div>
                 </div>
@@ -604,17 +620,13 @@ export function HomePage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link to="/system-design">
-                    <Button type="button" size="sm" variant="outline" className="gap-1.5 text-xs">
-                      All Blueprints
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
-                    </Button>
+                  <Link to="/system-design" className={cn(buttonVariants({ variant: 'outline', size: 'sm', className: 'gap-1.5 text-xs' }))}>
+                    All Blueprints
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Link>
-                  <Link to="/studio">
-                    <Button type="button" size="sm" className="gap-1.5 text-xs">
-                      Open 3D Studio
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
-                    </Button>
+                  <Link to="/studio" className={cn(buttonVariants({ size: 'sm', className: 'gap-1.5 text-xs' }))}>
+                    Open 3D Studio
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Link>
                 </div>
               </div>
@@ -628,6 +640,7 @@ export function HomePage() {
                       type="button"
                       size="xs"
                       variant={archCategory === cat ? 'default' : 'outline'}
+                      aria-pressed={archCategory === cat}
                       onClick={() => setArchCategory(cat)}
                       className="h-7 px-2.5 text-[11px]"
                     >
@@ -652,7 +665,7 @@ export function HomePage() {
                       type="button"
                       onClick={() => setArchSearch('')}
                       aria-label="Clear search"
-                      className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                     >
                       <X className="size-3.5" aria-hidden="true" />
                     </button>
@@ -691,7 +704,7 @@ export function HomePage() {
                         onToggleComplete={() => toggleLessonComplete(archKey)}
                         onOpenPairedProblem={(problemId) =>
                           void navigate({
-                            to: '/data-structures',
+                            to: '/editor',
                             search: { problem: problemId, mode: 'solution' },
                           })
                         }
@@ -770,11 +783,9 @@ export function HomePage() {
 
               {filteredSamples.length > 6 && (
                 <div className="flex justify-center pt-1">
-                  <Link to="/system-design">
-                    <Button type="button" variant="outline" size="sm" className="gap-1.5 text-xs">
-                      View all {filteredSamples.length} blueprints on System Design page
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
-                    </Button>
+                  <Link to="/system-design" className={cn(buttonVariants({ variant: 'outline', size: 'sm', className: 'gap-1.5 text-xs' }))}>
+                    View all {filteredSamples.length} blueprints on System Design page
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Link>
                 </div>
               )}
@@ -792,17 +803,13 @@ export function HomePage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link to="/dsa">
-                    <Button type="button" size="sm" variant="outline" className="gap-1.5 text-xs">
-                      All Questions
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
-                    </Button>
+                  <Link to="/dsa" className={cn(buttonVariants({ variant: 'outline', size: 'sm', className: 'gap-1.5 text-xs' }))}>
+                    All Questions
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Link>
-                  <Link to="/data-structures">
-                    <Button type="button" size="sm" className="gap-1.5 text-xs">
-                      Open Code Lab
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
-                    </Button>
+                  <Link to="/editor" className={cn(buttonVariants({ size: 'sm', className: 'gap-1.5 text-xs' }))}>
+                    Open Code Lab
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Link>
                 </div>
               </div>
@@ -827,7 +834,7 @@ export function HomePage() {
                         type="button"
                         onClick={() => setDsaSearch('')}
                         aria-label="Clear search"
-                        className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                       >
                         <X className="size-3.5" aria-hidden="true" />
                       </button>
@@ -841,6 +848,7 @@ export function HomePage() {
                         type="button"
                         size="xs"
                         variant={dsaDifficulty === diff ? 'secondary' : 'outline'}
+                        aria-pressed={dsaDifficulty === diff}
                         onClick={() => setDsaDifficulty(diff)}
                         className="h-7 px-2.5 text-[11px]"
                       >
@@ -857,6 +865,7 @@ export function HomePage() {
                       type="button"
                       size="xs"
                       variant={dsaTopic === topic ? 'default' : 'outline'}
+                      aria-pressed={dsaTopic === topic}
                       onClick={() => setDsaTopic(topic)}
                       className="h-7 px-2.5 text-[11px]"
                     >
@@ -908,7 +917,7 @@ export function HomePage() {
                             isSolved={done}
                             onOpenLab={(mode) =>
                               void navigate({
-                                to: '/data-structures',
+                                to: '/editor',
                                 search: { problem: problem.id, mode },
                               })
                             }
@@ -922,7 +931,8 @@ export function HomePage() {
                                 type="button"
                                 onClick={() => toggleLessonComplete(key)}
                                 aria-label={`Mark ${problem.title} solved`}
-                                className="flex items-center justify-center text-muted-foreground hover:text-foreground"
+                                aria-pressed={done}
+                                className="flex items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
                               >
                                 {done ? (
                                   <CheckCircle2
@@ -939,7 +949,7 @@ export function HomePage() {
                             </TableCell>
                             <TableCell className="px-4 py-3">
                               <Link
-                                to="/data-structures"
+                                to="/editor"
                                 search={{ problem: problem.id, mode: 'solution' }}
                                 className="font-semibold text-foreground hover:underline"
                               >
@@ -965,22 +975,18 @@ export function HomePage() {
                             <TableCell className="px-4 py-3 text-right">
                               <div className="flex items-center justify-end gap-1.5">
                                 <Link
-                                  to="/data-structures"
+                                  to="/editor"
                                   search={{ problem: problem.id, mode: 'starter' }}
-                                >
-                                  <Button type="button" size="xs" variant="ghost" className="text-[11px]">
+                                 className={cn(buttonVariants({ variant: 'ghost', size: 'xs', className: 'text-[11px]' }))}>
                                     Starter
-                                  </Button>
-                                </Link>
+                                  </Link>
                                 <Link
-                                  to="/data-structures"
+                                  to="/editor"
                                   search={{ problem: problem.id, mode: 'solution' }}
-                                >
-                                  <Button type="button" size="xs" variant="outline" className="gap-1 text-[11px]">
+                                 className={cn(buttonVariants({ variant: 'outline', size: 'xs', className: 'gap-1 text-[11px]' }))}>
                                     Solve
                                     <ArrowRight className="size-3" aria-hidden="true" />
-                                  </Button>
-                                </Link>
+                                  </Link>
                               </div>
                             </TableCell>
                           </DsaProblemContextMenu>
@@ -993,11 +999,9 @@ export function HomePage() {
 
               {filteredProblems.length > 8 && (
                 <div className="flex justify-center pt-1">
-                  <Link to="/dsa">
-                    <Button type="button" variant="outline" size="sm" className="gap-1.5 text-xs">
-                      View all {filteredProblems.length} questions on DSA page
-                      <ArrowRight className="size-3.5" aria-hidden="true" />
-                    </Button>
+                  <Link to="/dsa" className={cn(buttonVariants({ variant: 'outline', size: 'sm', className: 'gap-1.5 text-xs' }))}>
+                    View all {filteredProblems.length} questions on DSA page
+                    <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Link>
                 </div>
               )}
@@ -1058,11 +1062,9 @@ export function HomePage() {
                   </Button>
                 </div>
 
-                <Link to="/new">
-                  <Button type="button" size="sm" variant="outline" className="h-9 gap-1.5 text-xs">
-                    <FilePlus2 className="size-3.5" aria-hidden="true" />
-                    New Sandbox
-                  </Button>
+                <Link to="/new" className={cn(buttonVariants({ variant: 'outline', size: 'sm', className: 'h-9 gap-1.5 text-xs' }))}>
+                  <FilePlus2 className="size-3.5" aria-hidden="true" />
+                  New Sandbox
                 </Link>
               </div>
             </div>

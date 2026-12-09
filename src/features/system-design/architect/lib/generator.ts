@@ -172,6 +172,126 @@ export const STARTER_PROMPTS: StarterPromptIdea[] = [
     prompt:
       'A multiplayer real-time collaborative whiteboard and document app using WebSocket hubs, Redis pub/sub state sync, CRDT compute servers, persistent Postgres snapshots, and sub-50ms live cursor broadcasts to connected clients.',
   },
+  {
+    id: 'ride-sharing',
+    title: 'Ride Sharing Platform',
+    category: 'Commerce & FinTech',
+    tagline: 'Live location matching with geospatial indexes, dispatch queues, and trip ledgers.',
+    tags: ['Maps', 'WebSocket', 'Geo Index', 'Kafka', 'Postgres'],
+    defaultRps: 18000,
+    prompt:
+      'A global ride sharing platform that matches nearby riders and drivers using live geospatial indexes, surge pricing, WebSocket driver updates, trip and payment ledgers, Redis location caches, and an event queue for dispatch and receipts.',
+  },
+  {
+    id: 'url-shortener',
+    title: 'URL Shortener',
+    category: 'Cloud & Infrastructure',
+    tagline: 'Low-latency redirects with generated keys, cache, analytics, and abuse controls.',
+    tags: ['Gateway', 'Base62', 'Redis', 'SQL', 'Analytics'],
+    defaultRps: 40000,
+    prompt:
+      'A highly available URL shortener with custom and generated short keys, edge redirects, Redis hot-link caching, collision-safe SQL persistence, rate limiting, bot detection, and asynchronous click analytics.',
+  },
+  {
+    id: 'notification-service',
+    title: 'Global Notification Service',
+    category: 'Cloud & Infrastructure',
+    tagline: 'Reliable multi-channel fan-out across push, email, SMS, and in-app inboxes.',
+    tags: ['Queue', 'Workers', 'Redis', 'SMS', 'Audit Log'],
+    defaultRps: 22000,
+    prompt:
+      'A multi-channel notification platform that accepts events, applies user preferences and quiet hours, deduplicates notifications, fans out through reliable queues, and delivers push, email, SMS, and in-app messages with retries and delivery analytics.',
+  },
+  {
+    id: 'search-autocomplete',
+    title: 'Search & Autocomplete',
+    category: 'Media & Streaming',
+    tagline: 'Typeahead ranking with edge caches, inverted indexes, and trending signals.',
+    tags: ['CDN', 'Search', 'Trie', 'Redis', 'Kafka'],
+    defaultRps: 35000,
+    prompt:
+      'A low-latency search and autocomplete system using API gateways, edge caching, trie and prefix indexes, ranking services, Redis trending terms, Kafka indexing pipelines, and analytics feedback loops.',
+  },
+  {
+    id: 'food-delivery',
+    title: 'Food Delivery Marketplace',
+    category: 'Commerce & FinTech',
+    tagline: 'Restaurant discovery, order state machines, courier tracking, and payments.',
+    tags: ['Maps', 'Payments', 'Queue', 'WebSocket', 'Postgres'],
+    defaultRps: 14000,
+    prompt:
+      'A real-time food delivery marketplace with restaurant search, menus, cart checkout, payment authorization, order state machines, courier assignment, map location updates, push notifications, and merchant payout settlement.',
+  },
+  {
+    id: 'live-auction',
+    title: 'Live Auction Engine',
+    category: 'Social & Realtime',
+    tagline: 'Fair bid ordering, leaderboards, and instant outbid notifications.',
+    tags: ['WebSocket', 'Redis', 'Queue', 'SQL', 'Payments'],
+    defaultRps: 9000,
+    prompt:
+      'A high-concurrency live auction platform with authenticated bidding, Redis atomic bid reservations, ordered bid streams, WebSocket price updates, fraud checks, payment capture, and final winner settlement.',
+  },
+  {
+    id: 'file-sync',
+    title: 'Cloud File Sync',
+    category: 'Cloud & Infrastructure',
+    tagline: 'Chunked uploads, conflict-safe versions, and cross-device change notifications.',
+    tags: ['S3', 'CDN', 'Queue', 'Metadata SQL', 'WebSocket'],
+    defaultRps: 12000,
+    prompt:
+      'A cloud file synchronization service supporting chunked resumable uploads, deduplicated object storage, versioned metadata, offline conflict resolution, cross-device notifications, sharing permissions, and CDN downloads.',
+  },
+  {
+    id: 'iot-telemetry',
+    title: 'IoT Telemetry Platform',
+    category: 'Cloud & Infrastructure',
+    tagline: 'Device ingestion, stream processing, time-series storage, and alert rules.',
+    tags: ['IoT Gateway', 'Kafka', 'Stream', 'Time Series', 'Alerts'],
+    defaultRps: 50000,
+    prompt:
+      'A fleet-scale IoT telemetry platform that ingests device data over MQTT and HTTP, authenticates devices, buffers bursts with Kafka, processes rolling aggregates, stores time-series readings, and triggers threshold alerts.',
+  },
+  {
+    id: 'analytics-pipeline',
+    title: 'Product Analytics Pipeline',
+    category: 'AI & Automation',
+    tagline: 'Event collection, enrichment, warehouse queries, and real-time dashboards.',
+    tags: ['Events', 'Kafka', 'Warehouse', 'Stream', 'BI'],
+    defaultRps: 30000,
+    prompt:
+      'A product analytics platform that collects SDK events, validates and enriches payloads, streams through Kafka, writes to an analytics warehouse, computes business metrics, and serves dashboards with near-real-time reports.',
+  },
+  {
+    id: 'ad-click',
+    title: 'Ad Serving & Click Tracking',
+    category: 'Media & Streaming',
+    tagline: 'Low-latency targeting, bid evaluation, impression logs, and attribution.',
+    tags: ['Edge CDN', 'Redis', 'Kafka', 'Data Warehouse', 'ML'],
+    defaultRps: 60000,
+    prompt:
+      'A real-time advertising platform that performs low-latency audience targeting and ad selection, reserves campaign budgets, records impressions and clicks, validates fraud, streams attribution events, and reports conversion metrics.',
+  },
+  {
+    id: 'gaming-leaderboard',
+    title: 'Gaming Leaderboard',
+    category: 'Social & Realtime',
+    tagline: 'Regional rankings, score validation, real-time top-N updates, and rewards.',
+    tags: ['Redis', 'WebSocket', 'Queue', 'SQL', 'Cache'],
+    defaultRps: 45000,
+    prompt:
+      'A global multiplayer gaming leaderboard that validates score submissions, updates regional and global rankings in Redis sorted sets, broadcasts rank changes over WebSockets, persists seasons, and distributes verified rewards.',
+  },
+  {
+    id: 'ticket-booking',
+    title: 'Ticket Booking Engine',
+    category: 'Commerce & FinTech',
+    tagline: 'Seat inventory locks, virtual queues, checkout, and live availability.',
+    tags: ['Queue', 'Redis Locks', 'Payments', 'Postgres', 'WebSocket'],
+    defaultRps: 16000,
+    prompt:
+      'A high-demand ticket booking platform with virtual waiting rooms, geographic seat inventory, Redis distributed locks, idempotent checkout, payment capture, Postgres reservations, cancellation refunds, and live availability pushed to clients.',
+  },
 ]
 
 export function buildSampleArchitecturePreview(
