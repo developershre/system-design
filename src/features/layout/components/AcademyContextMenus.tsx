@@ -182,24 +182,10 @@ export function DsaProblemContextMenu({
           <ContextMenuLabel className="truncate">
             {problem.displayCode ?? `LC #${problem.lcNumber}`} · {problem.title}
           </ContextMenuLabel>
-          {!problem.statementAvailable ? (
-            <ContextMenuItem
-              disabled={!problem.externalUrl}
-              onClick={() => {
-                if (problem.externalUrl) {
-                  window.open(problem.externalUrl, '_blank', 'noopener,noreferrer')
-                }
-              }}
-            >
-              <ArrowUpRight aria-hidden="true" />
-              <span>Open official LeetCode problem</span>
-            </ContextMenuItem>
-          ) : (
-            <ContextMenuItem onClick={() => onOpenLab('starter')}>
-              <Code2 aria-hidden="true" />
-              <span>Practice Starter in Code Lab</span>
-            </ContextMenuItem>
-          )}
+          <ContextMenuItem onClick={() => onOpenLab('starter')}>
+            <Code2 aria-hidden="true" />
+            <span>Open problem in editor</span>
+          </ContextMenuItem>
           {problem.solutionAvailable && (
             <ContextMenuItem onClick={() => onOpenLab('solution')}>
               <Sparkles aria-hidden="true" />

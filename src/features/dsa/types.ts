@@ -15,6 +15,7 @@ export interface ArraySnapshot {
   items: Array<string | number | boolean | null>
   highlights: Record<number, HighlightRole>
   pointers?: Record<string, number>
+  omitted?: number
 }
 
 export interface LinkedListNodeSnap {
@@ -34,6 +35,7 @@ export interface StackSnapshot {
   name: string
   items: Array<string | number | boolean | null>
   highlightTop?: HighlightRole
+  omitted?: number
 }
 
 export interface QueueSnapshot {
@@ -42,6 +44,7 @@ export interface QueueSnapshot {
   items: Array<string | number | boolean | null>
   highlightFront?: HighlightRole
   highlightRear?: HighlightRole
+  omitted?: number
 }
 
 export interface BinaryTreeNodeSnap {
@@ -98,6 +101,25 @@ export interface HashMapSnapshot {
   lastHashedKey?: { key: string; bucket: number }
 }
 
+export type VisualValue =
+  | null
+  | string
+  | number
+  | boolean
+  | { kind: 'array'; items: VisualValue[]; omitted?: number }
+  | {
+      kind: 'object'
+      entries: Array<{ key: string; value: VisualValue }>
+      omitted?: number
+    }
+  | { kind: 'special'; value: string }
+
+export interface VariablesSnapshot {
+  kind: 'variables'
+  name: string
+  entries: Array<{ name: string; value: VisualValue }>
+}
+
 export type StructureSnapshot =
   | ArraySnapshot
   | LinkedListSnapshot
@@ -106,6 +128,7 @@ export type StructureSnapshot =
   | BinaryTreeSnapshot
   | GraphSnapshot
   | HashMapSnapshot
+  | VariablesSnapshot
 
 export interface ExecutionStep {
   index: number

@@ -146,24 +146,13 @@ const problemTableColumns = problemTableHelper.columns([
       return (
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            {!p.statementAvailable ? (
-              <a
-                href={p.externalUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-foreground hover:underline"
-              >
-                {p.title}
-              </a>
-            ) : (
-              <Link
-                to="/editor"
-                search={{ problem: p.id, mode: 'starter' }}
-                className="font-semibold text-foreground hover:underline"
-              >
-                {p.title}
-              </Link>
-            )}
+            <Link
+              to="/editor"
+              search={{ problem: p.id, mode: 'starter' }}
+              className="font-semibold text-foreground hover:underline"
+            >
+              {p.title}
+            </Link>
             {p.pairedArchitectureTitle && (
               <Badge variant="outline" className="h-4 px-1.5 text-[9px]">
                 {p.pairedArchitectureTitle}
@@ -172,8 +161,8 @@ const problemTableColumns = problemTableHelper.columns([
           </div>
           <div className="max-w-md truncate text-[11px] text-muted-foreground">
             {p.statementAvailable
-              ? 'Full statement and examples are available in the Code Lab'
-              : 'Open the official LeetCode problem'}
+              ? 'Open the problem editor for the statement, examples, and code'
+              : 'Open the problem editor to work on this question'}
           </div>
         </div>
       )
@@ -218,21 +207,10 @@ const problemTableColumns = problemTableHelper.columns([
       const p = info.row.original
       return (
         <div className="flex items-center justify-end gap-1.5">
-          {!p.statementAvailable ? (
-            <a
-              href={p.externalUrl}
-              target="_blank"
-              rel="noreferrer"
-              className={cn(buttonVariants({ variant: 'outline', size: 'xs', className: 'gap-1 text-[11px]' }))}
-            >
-              Open LeetCode
-            </a>
-          ) : (
-            <Link to="/editor" search={{ problem: p.id, mode: 'starter' }} className={cn(buttonVariants({ variant: 'outline', size: 'xs', className: 'gap-1 text-[11px]' }))}>
-              Code Lab
-              <ArrowRight className="size-3" aria-hidden="true" />
-            </Link>
-          )}
+          <Link to="/editor" search={{ problem: p.id, mode: 'starter' }} className={cn(buttonVariants({ variant: 'outline', size: 'xs', className: 'gap-1 text-[11px]' }))}>
+            Open in editor
+            <ArrowRight className="size-3" aria-hidden="true" />
+          </Link>
         </div>
       )
     },
@@ -342,7 +320,7 @@ export function DsaQuestionsPage() {
               <p className="academy-copy text-muted-foreground">
                 Pick a LeetCode problem by topic or difficulty, write JavaScript in the live Code
                 Lab, and visualize your code. Curated questions include evaluation; imported
-                catalog entries provide metadata and link to LeetCode for the full statement.
+                catalog entries provide metadata and open in the problem editor.
               </p>
             </div>
 
@@ -659,8 +637,8 @@ export function DsaQuestionsPage() {
                         </CardTitle>
                         <CardDescription className="text-xs leading-relaxed">
                           {problem.statementAvailable
-                            ? 'Open the Code Lab for the full statement, examples, and an editable JavaScript workspace.'
-                            : 'Open the official LeetCode problem for its statement and examples.'}
+                            ? 'Open the problem editor for the full statement, examples, and an editable JavaScript workspace.'
+                            : 'Open the problem editor and work in an editable JavaScript workspace.'}
                         </CardDescription>
                       </CardHeader>
 
@@ -693,35 +671,14 @@ export function DsaQuestionsPage() {
                       </CardContent>
 
                       <CardFooter className="mt-auto justify-between gap-2 border-t border-border py-3">
-                        {problem.statementAvailable && (
-                          <Link
-                            to="/editor"
-                            search={{ problem: problem.id, mode: 'starter' }}
-                            className={cn(buttonVariants({ variant: 'ghost', size: 'xs', className: 'text-xs' }))}
-                          >
-                            Practice
-                          </Link>
-                        )}
-                        {!problem.statementAvailable ? (
-                          <a
-                            href={problem.externalUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className={cn(buttonVariants({ size: 'sm', className: 'gap-1.5 text-xs' }))}
-                          >
-                            <span>Open official problem</span>
-                            <ArrowRight className="size-3.5" aria-hidden="true" />
-                          </a>
-                        ) : (
-                          <Link
-                            to="/editor"
-                            search={{ problem: problem.id, mode: 'starter' }}
-                            className={cn(buttonVariants({ size: 'sm', className: 'gap-1.5 text-xs' }))}
-                          >
-                            <span>Open Code Lab</span>
-                            <ArrowRight className="size-3.5" aria-hidden="true" />
-                          </Link>
-                        )}
+                        <Link
+                          to="/editor"
+                          search={{ problem: problem.id, mode: 'starter' }}
+                          className={cn(buttonVariants({ size: 'sm', className: 'gap-1.5 text-xs' }))}
+                        >
+                          <span>Open in editor</span>
+                          <ArrowRight className="size-3.5" aria-hidden="true" />
+                        </Link>
                       </CardFooter>
                     </Card>
                   </DsaProblemContextMenu>

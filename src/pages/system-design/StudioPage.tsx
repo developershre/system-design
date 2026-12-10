@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArchitectSheet } from "@/features/system-design/architect/components/ArchitectSheet";
 import { ArchitectureCanvas } from "@/features/system-design/canvas/components/ArchitectureCanvas";
-import { Canvas3D } from "@/features/system-design/canvas/components/Canvas3D";
 import {
   CanvasContextMenu,
   type ContextMenuState,
@@ -34,6 +33,12 @@ import type {
   GroupBounds,
   ModuleType,
 } from "@/features/system-design/types";
+
+const Canvas3D = lazy(() =>
+  import("@/features/system-design/canvas/components/Canvas3D").then(
+    (module) => ({ default: module.Canvas3D }),
+  ),
+);
 
 /**
  * Interactive 3D Isometric, 3D Orbit, and 2D Architecture Studio route component.
@@ -811,47 +816,58 @@ function StudioWorkspace() {
               isDark={isDark}
             />
           ) : viewMode === "3d-orbit" ? (
-            <Canvas3D
-              viewMode={viewMode}
-              onChangeViewMode={setViewMode}
-              nodes={nodes}
-              edges={edges}
-              groups={groups}
-              selection={selection}
-              multiSelectedIds={multiSelectedIds}
-              onSelect={handleSelect}
-              onToggleMultiSelect={handleToggleMultiSelect}
-              onClearMultiSelect={() => setMultiSelectedIds([])}
-              onCreateGroupFromSelection={handleCreateGroupFromSelection}
-              isAreaDrawMode={isAreaDrawMode}
-              onToggleAreaDrawMode={(next) =>
-                setIsAreaDrawMode((prev) => (typeof next === "boolean" ? next : !prev))
+            <Suspense
+              fallback={
+                <div
+                  role="status"
+                  className="flex min-h-0 flex-1 items-center justify-center text-sm text-muted-foreground"
+                >
+                  Loading 3D canvas...
+                </div>
               }
-              onCreateGroupFromArea={handleCreateGroupFromArea}
-              onMoveNode={handleMoveNode}
-              onMoveGroup={handleMoveGroup}
-              onDropNewNode={addNodeAt}
-              onCreateEdge={handleCreateEdge}
-              onUpdateEdge={handleUpdateEdge}
-              viewportCenterRef={viewportCenterRef}
-              centerRequest={centerRequest}
-              connectRequest={connectRequest}
-              sceneStyle={sceneStyle}
-              onChangeSceneStyle={setSceneStyle}
-              simulation={simulation}
-              isSimActive={isSimActive}
-              isPlaying={isPlaying}
-              activeStepIndex={activeStepIndex}
-              trafficRps={trafficRps}
-              onTogglePlay={handleTogglePlay}
-              onStepPrev={handleStepPrev}
-              onStepNext={handleStepNext}
-              onReplaySim={handleReplaySim}
-              onTrafficChange={setTrafficRps}
-              onAutoLayout={handleAutoLayout}
-              onOpenArchitect={() => setIsArchitectOpen(true)}
-              onOpenContextMenu={setContextMenu}
-            />
+            >
+              <Canvas3D
+                viewMode={viewMode}
+                onChangeViewMode={setViewMode}
+                nodes={nodes}
+                edges={edges}
+                groups={groups}
+                selection={selection}
+                multiSelectedIds={multiSelectedIds}
+                onSelect={handleSelect}
+                onToggleMultiSelect={handleToggleMultiSelect}
+                onClearMultiSelect={() => setMultiSelectedIds([])}
+                onCreateGroupFromSelection={handleCreateGroupFromSelection}
+                isAreaDrawMode={isAreaDrawMode}
+                onToggleAreaDrawMode={(next) =>
+                  setIsAreaDrawMode((prev) => (typeof next === "boolean" ? next : !prev))
+                }
+                onCreateGroupFromArea={handleCreateGroupFromArea}
+                onMoveNode={handleMoveNode}
+                onMoveGroup={handleMoveGroup}
+                onDropNewNode={addNodeAt}
+                onCreateEdge={handleCreateEdge}
+                onUpdateEdge={handleUpdateEdge}
+                viewportCenterRef={viewportCenterRef}
+                centerRequest={centerRequest}
+                connectRequest={connectRequest}
+                sceneStyle={sceneStyle}
+                onChangeSceneStyle={setSceneStyle}
+                simulation={simulation}
+                isSimActive={isSimActive}
+                isPlaying={isPlaying}
+                activeStepIndex={activeStepIndex}
+                trafficRps={trafficRps}
+                onTogglePlay={handleTogglePlay}
+                onStepPrev={handleStepPrev}
+                onStepNext={handleStepNext}
+                onReplaySim={handleReplaySim}
+                onTrafficChange={setTrafficRps}
+                onAutoLayout={handleAutoLayout}
+                onOpenArchitect={() => setIsArchitectOpen(true)}
+                onOpenContextMenu={setContextMenu}
+              />
+            </Suspense>
           ) : (
             <ArchitectureCanvas
               viewMode={viewMode}

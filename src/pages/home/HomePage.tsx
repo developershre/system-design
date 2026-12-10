@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowDown,
@@ -53,8 +53,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { LEETCODE_PROBLEMS } from "@/features/dsa/data/leetcodeProblems";
 import type {
+  DSProblem,
   DifficultyLevel,
   ProblemTopic,
 } from "@/features/dsa/types";
@@ -298,6 +298,31 @@ export function HomePage() {
   const [dsaDifficulty, setDsaDifficulty] = useState<"All" | DifficultyLevel>(
     "All",
   );
+  const [dsaProblems, setDsaProblems] = useState<DSProblem[] | null>(null);
+  const [dsaProblemsError, setDsaProblemsError] = useState<string | null>(null);
+  const [dsaProblemLoadAttempt, setDsaProblemLoadAttempt] = useState(0);
+
+  useEffect(() => {
+    if (activeTrack !== "dsa" || dsaProblems !== null) return;
+
+    let isCurrent = true;
+    import("@/features/dsa/data/leetcodeProblems")
+      .then(({ LEETCODE_PROBLEMS }) => {
+        if (isCurrent) {
+          setDsaProblems(LEETCODE_PROBLEMS);
+          setDsaProblemsError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!isCurrent) return;
+        console.error("[dashboard] Could not load DSA questions:", error);
+        setDsaProblemsError("Could not load DSA questions. Please try again.");
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [activeTrack, dsaProblems, dsaProblemLoadAttempt]);
 
   // Notebooks filters
   const [docView, setDocView] = useState<"cards" | "table">("cards");
@@ -320,12 +345,15 @@ export function HomePage() {
       ? Math.round((archDoneCount / sampleEntries.length) * 100)
       : 0;
 
-  const dsaDoneCount = LEETCODE_PROBLEMS.filter((p) =>
-    completedSet.has(lessonKeyForProblem(p.id)),
-  ).length;
+  const dsaDoneCount = dsaProblems
+    ? dsaProblems.filter((p) =>
+        completedSet.has(lessonKeyForProblem(p.id)),
+      ).length
+    : [...completedSet].filter((id) => id.startsWith("ds:")).length;
+  const dsaProblemCount = dsaProblems?.length ?? null;
   const dsaPct =
-    LEETCODE_PROBLEMS.length > 0
-      ? Math.round((dsaDoneCount / LEETCODE_PROBLEMS.length) * 100)
+    dsaProblemCount
+      ? Math.round((dsaDoneCount / dsaProblemCount) * 100)
       : 0;
 
   const filteredSamples = useMemo(() => {
@@ -344,8 +372,9 @@ export function HomePage() {
   }, [sampleEntries, archSearch, archCategory]);
 
   const filteredProblems = useMemo(() => {
+    if (!dsaProblems) return [];
     const q = dsaSearch.trim().toLowerCase();
-    return LEETCODE_PROBLEMS.filter((p) => {
+    return dsaProblems.filter((p) => {
       if (dsaTopic !== "All" && p.topic !== dsaTopic) return false;
       if (dsaDifficulty !== "All" && p.difficulty !== dsaDifficulty)
         return false;
@@ -358,7 +387,7 @@ export function HomePage() {
         String(p.lcNumber).includes(q)
       );
     });
-  }, [dsaSearch, dsaTopic, dsaDifficulty]);
+  }, [dsaProblems, dsaSearch, dsaTopic, dsaDifficulty]);
 
   const folderNameById = useMemo(
     () => new Map(folders.map((folder) => [folder.id, folder.name])),
@@ -613,7 +642,8 @@ export function HomePage() {
                         )}
                       </div>
                       <p className="text-xs leading-relaxed text-muted-foreground">
-                        {LEETCODE_PROBLEMS.length} LeetCode problems with local code editing and data-structure visualization
+                        Explore LeetCode problems with local code editing and
+                        data-structure visualization
                       </p>
                     </div>
                   </Link>
@@ -621,23 +651,31 @@ export function HomePage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                   <div className="flex items-center gap-2.5">
-                    <div
-                      role="progressbar"
-                      aria-label="DSA questions solved"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={dsaPct}
-                      aria-valuetext={`${dsaDoneCount} of ${LEETCODE_PROBLEMS.length} questions solved`}
-                      className="h-1.5 w-20 overflow-hidden rounded-full bg-muted"
-                    >
-                      <div
-                        style={{ width: `${Math.max(4, dsaPct)}%` }}
-                        className="h-full rounded-full bg-emerald-500"
-                      />
-                    </div>
-                    <span className="font-mono text-[11px] text-muted-foreground">
-                      {dsaDoneCount}/{LEETCODE_PROBLEMS.length} ({dsaPct}%)
-                    </span>
+                    {dsaProblemCount === null ? (
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {dsaDoneCount} solved
+                      </span>
+                    ) : (
+                      <>
+                        <div
+                          role="progressbar"
+                          aria-label="DSA questions solved"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={dsaPct}
+                          aria-valuetext={`${dsaDoneCount} of ${dsaProblemCount} questions solved`}
+                          className="h-1.5 w-20 overflow-hidden rounded-full bg-muted"
+                        >
+                          <div
+                            style={{ width: `${Math.max(4, dsaPct)}%` }}
+                            className="h-full rounded-full bg-emerald-500"
+                          />
+                        </div>
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {dsaDoneCount}/{dsaProblemCount} ({dsaPct}%)
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -914,7 +952,8 @@ export function HomePage() {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div className="space-y-1">
                   <h2 className="academy-section-title font-heading text-foreground">
-                    DSA Questions ({filteredProblems.length})
+                    DSA Questions
+                    {dsaProblems && ` (${filteredProblems.length})`}
                   </h2>
                   <p className="text-xs text-muted-foreground">
                     Select any problem to solve and visualize live in Code Lab,
@@ -1015,7 +1054,35 @@ export function HomePage() {
                 </div>
               </div>
 
-              {filteredProblems.length === 0 ? (
+              {dsaProblemsError ? (
+                <Card
+                  role="alert"
+                  className="flex flex-col items-center gap-2 p-10 text-center"
+                >
+                  <p className="text-sm font-semibold text-foreground">
+                    {dsaProblemsError}
+                  </p>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      setDsaProblemsError(null);
+                      setDsaProblemLoadAttempt((attempt) => attempt + 1);
+                    }}
+                  >
+                    Retry
+                  </Button>
+                </Card>
+              ) : dsaProblems === null ? (
+                <Card
+                  role="status"
+                  aria-live="polite"
+                  className="p-10 text-center text-sm text-muted-foreground"
+                >
+                  Loading DSA questions...
+                </Card>
+              ) : filteredProblems.length === 0 ? (
                 <Card className="flex flex-col items-center gap-2 p-10 text-center">
                   <p className="text-sm font-semibold text-foreground">
                     No matching questions
@@ -1138,28 +1205,14 @@ export function HomePage() {
                                   }}
                                   className={cn(
                                     buttonVariants({
-                                      variant: "ghost",
-                                      size: "xs",
-                                      className: "text-[11px]",
-                                    }),
-                                  )}
-                                >
-                                  Starter
-                                </Link>
-                                <a
-                                  href={problem.externalUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className={cn(
-                                    buttonVariants({
                                       variant: "outline",
                                       size: "xs",
                                       className: "gap-1 text-[11px]",
                                     }),
                                   )}
                                 >
-                                  Open LeetCode
-                                </a>
+                                  Open in editor
+                                </Link>
                               </div>
                             </TableCell>
                           </DsaProblemContextMenu>

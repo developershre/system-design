@@ -12,6 +12,8 @@ import type {
   QueueSnapshot,
   StackSnapshot,
   StructureSnapshot,
+  VariablesSnapshot,
+  VisualValue,
 } from "@/features/dsa/types";
 import { cn } from "cn";
 
@@ -87,6 +89,55 @@ function StructureCard({
   );
 }
 
+function formatVisualValue(value: VisualValue, depth = 0): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value) ?? String(value);
+  }
+  if (value.kind === "special") return `[${value.value}]`;
+
+  const indent = "  ".repeat(depth + 1);
+  const closingIndent = "  ".repeat(depth);
+  const values =
+    value.kind === "array"
+      ? value.items.map((item) => formatVisualValue(item, depth + 1))
+      : value.entries.map(
+          ({ key, value: item }) =>
+            `${JSON.stringify(key)}: ${formatVisualValue(item, depth + 1)}`,
+        );
+  if (value.omitted) values.push(`... ${value.omitted} more`);
+  if (values.length === 0) return value.kind === "array" ? "[]" : "{}";
+
+  const open = value.kind === "array" ? "[" : "{";
+  const close = value.kind === "array" ? "]" : "}";
+  return `${open}\n${values.map((entry) => `${indent}${entry}`).join(",\n")}\n${closingIndent}${close}`;
+}
+
+function VariablesView({ snap }: { snap: VariablesSnapshot }) {
+  return (
+    <StructureCard
+      label="State"
+      name={snap.name}
+      meta={`${snap.entries.length} values`}
+    >
+      <div className="space-y-3">
+        {snap.entries.map(({ name, value }) => (
+          <div
+            key={name}
+            className="overflow-hidden rounded-lg border border-border/70 bg-background/70"
+          >
+            <div className="border-b border-border/60 px-3 py-1.5 font-mono text-[11px] font-semibold text-foreground">
+              {name}
+            </div>
+            <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
+              {formatVisualValue(value)}
+            </pre>
+          </div>
+        ))}
+      </div>
+    </StructureCard>
+  );
+}
+
 function ArrayView({ snap }: { snap: ArraySnapshot }) {
   const numericValues = snap.items.map((v) => (typeof v === "number" ? v : 0));
   const allNumeric =
@@ -97,7 +148,7 @@ function ArrayView({ snap }: { snap: ArraySnapshot }) {
     <StructureCard
       label="Array"
       name={snap.name}
-      meta={`length = ${snap.items.length}`}
+      meta={`length = ${snap.items.length + (snap.omitted ?? 0)}`}
     >
       {snap.items.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border py-6 text-center font-mono text-xs text-muted-foreground">
@@ -171,6 +222,11 @@ function ArrayView({ snap }: { snap: ArraySnapshot }) {
               );
             })}
           </div>
+          {snap.omitted ? (
+            <p className="text-center font-mono text-[10px] text-muted-foreground">
+              Showing {snap.items.length} of {snap.items.length + snap.omitted} items
+            </p>
+          ) : null}
         </div>
       )}
     </StructureCard>
@@ -241,7 +297,7 @@ function StackView({ snap }: { snap: StackSnapshot }) {
     <StructureCard
       label="Stack (LIFO)"
       name={snap.name}
-      meta={`size = ${snap.items.length}`}
+      meta={`size = ${snap.items.length + (snap.omitted ?? 0)}`}
     >
       <div className="mx-auto flex w-full max-w-xs flex-col items-center">
         {reversed.length === 0 ? (
@@ -252,7 +308,8 @@ function StackView({ snap }: { snap: StackSnapshot }) {
           <div className="flex w-full flex-col gap-1.5 rounded-b-xl border-x-2 border-b-2 border-border/80 bg-muted/20 p-3">
             {reversed.map((item, idx) => {
               const isTop = idx === 0;
-              const stackIdx = snap.items.length - 1 - idx;
+              const stackIdx =
+                snap.items.length + (snap.omitted ?? 0) - 1 - idx;
               return (
                 <div
                   key={`${stackIdx}_${String(item)}`}
@@ -274,6 +331,11 @@ function StackView({ snap }: { snap: StackSnapshot }) {
             })}
           </div>
         )}
+        {snap.omitted ? (
+          <p className="mt-2 text-center font-mono text-[10px] text-muted-foreground">
+            Showing {snap.items.length} of {snap.items.length + snap.omitted} items
+          </p>
+        ) : null}
       </div>
     </StructureCard>
   );
@@ -284,7 +346,7 @@ function QueueView({ snap }: { snap: QueueSnapshot }) {
     <StructureCard
       label="Queue (FIFO)"
       name={snap.name}
-      meta={`size = ${snap.items.length}`}
+      meta={`size = ${snap.items.length + (snap.omitted ?? 0)}`}
     >
       {snap.items.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border py-6 text-center font-mono text-xs text-muted-foreground">
@@ -297,7 +359,8 @@ function QueueView({ snap }: { snap: QueueSnapshot }) {
           </Badge>
           {snap.items.map((item, idx) => {
             const isFront = idx === 0;
-            const isRear = idx === snap.items.length - 1;
+            const isRear =
+              !snap.omitted && idx === snap.items.length - 1;
             const role = isFront
               ? snap.highlightFront
               : isRear
@@ -315,11 +378,22 @@ function QueueView({ snap }: { snap: QueueSnapshot }) {
               </div>
             );
           })}
-          <Badge variant="outline" className="font-mono text-[10px]">
-            REAR
-          </Badge>
+          {snap.omitted ? (
+            <Badge variant="secondary" className="font-mono text-[10px]">
+              {snap.omitted} more
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="font-mono text-[10px]">
+              REAR
+            </Badge>
+          )}
         </div>
       )}
+      {snap.omitted ? (
+        <p className="text-center font-mono text-[10px] text-muted-foreground">
+          Showing {snap.items.length} of {snap.items.length + snap.omitted} items
+        </p>
+      ) : null}
     </StructureCard>
   );
 }
@@ -763,14 +837,8 @@ export function StructureVisualizer({
           Ready to visualize
         </p>
         <p className="mt-1 max-w-md text-xs text-muted-foreground">
-          Write code using <code className="font-mono">DSArray</code>,{" "}
-          <code className="font-mono">LinkedList</code>,{" "}
-          <code className="font-mono">Stack</code>,{" "}
-          <code className="font-mono">Queue</code>,{" "}
-          <code className="font-mono">BinaryTree</code>,{" "}
-          <code className="font-mono">Graph</code>,{" "}
-          <code className="font-mono">HashMap</code>, or plain JS arrays, then
-          click <strong>Run</strong>.
+          Plain variables, arrays, objects, and supported data structures are
+          traced automatically as your code runs.
         </p>
       </div>
     );
@@ -795,6 +863,8 @@ export function StructureVisualizer({
             return <GraphView key={key} snap={snap} />;
           case "hash_map":
             return <HashMapView key={key} snap={snap} />;
+          case "variables":
+            return <VariablesView key={key} snap={snap} />;
         }
       })}
     </div>

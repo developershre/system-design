@@ -2,21 +2,14 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   redirect,
 } from "@tanstack/react-router";
-import { DataStructurePage } from "@/pages/dsa/CodeLabPage";
-import {
-  HomePage,
-  type DashboardTrack,
-} from "@/pages/home/HomePage";
-import { NewDocumentPage } from "@/pages/home/NewDocumentPage";
+import type { DashboardTrack } from "@/pages/home/HomePage";
 import {
   NotFoundPage,
   RootLayout,
 } from "@/features/layout/components/RootLayout";
-import { DsaQuestionsPage } from "@/pages/dsa/QuestionsPage";
-import { SystemDesignCatalogPage } from "@/pages/system-design/CatalogPage";
-import { StudioPage } from "@/pages/system-design/StudioPage";
 
 const rootRoute = createRootRoute({
   component: RootLayout,
@@ -34,19 +27,28 @@ const homeRoute = createRoute({
         ? search.track
         : undefined,
   }),
-  component: HomePage,
+  component: lazyRouteComponent(
+    () => import("@/pages/home/HomePage"),
+    "HomePage",
+  ),
 });
 
 const systemDesignRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/system-design",
-  component: SystemDesignCatalogPage,
+  component: lazyRouteComponent(
+    () => import("@/pages/system-design/CatalogPage"),
+    "SystemDesignCatalogPage",
+  ),
 });
 
 const dsaRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/dsa",
-  component: DsaQuestionsPage,
+  component: lazyRouteComponent(
+    () => import("@/pages/dsa/QuestionsPage"),
+    "DsaQuestionsPage",
+  ),
 });
 
 const leetCodeCatalogRoute = createRoute({
@@ -71,13 +73,19 @@ const legacySamplesRedirectRoute = createRoute({
 const newDocumentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/new",
-  component: NewDocumentPage,
+  component: lazyRouteComponent(
+    () => import("@/pages/home/NewDocumentPage"),
+    "NewDocumentPage",
+  ),
 });
 
 const studioRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/studio",
-  component: StudioPage,
+  component: lazyRouteComponent(
+    () => import("@/pages/system-design/StudioPage"),
+    "StudioPage",
+  ),
 });
 
 const editorRoute = createRoute({
@@ -92,7 +100,10 @@ const editorRoute = createRoute({
         ? search.mode
         : undefined,
   }),
-  component: DataStructurePage,
+  component: lazyRouteComponent(
+    () => import("@/pages/dsa/CodeLabPage"),
+    "DataStructurePage",
+  ),
 });
 
 const routeTree = rootRoute.addChildren([
