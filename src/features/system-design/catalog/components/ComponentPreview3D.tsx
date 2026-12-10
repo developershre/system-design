@@ -1,5 +1,5 @@
 import { IsometricNodeGraphic } from '@/features/system-design/canvas/components/IsometricNodeGraphic'
-import type { ModuleType } from '@/types/design'
+import type { ModuleType } from '@/features/system-design/types'
 
 interface ComponentPreview3DProps {
   type: ModuleType

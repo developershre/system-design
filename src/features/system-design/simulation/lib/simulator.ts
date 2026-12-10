@@ -4,7 +4,7 @@ import {
   resolveNodeConfig,
   type NodeCapabilitySnapshot,
 } from '@/features/system-design/catalog/lib/componentConfig'
-import type { DesignEdge, DesignNode } from '@/types/design'
+import type { DesignEdge, DesignNode } from '@/features/system-design/types'
 
 export type NodeHealth = 'healthy' | 'warn' | 'bottleneck'
 
@@ -29,8 +29,13 @@ export interface NodeTelemetry {
 export interface SimulationStep {
   index: number
   edgeIds: string[]
+  responseEdgeIds?: string[]
+  responseReverseEdgeIds?: string[]
   nodeIds: string[]
   description: string
+  stage?: 'init' | 'dns' | 'edge' | 'security' | 'gateway' | 'load_balance' | 'auth' | 'cache' | 'compute' | 'queue' | 'database' | 'response'
+  packetKind?: PacketKind
+  durationMs?: number
 }
 
 export interface SimulationReport {
@@ -50,6 +55,39 @@ export interface SimulationReport {
   insight: string
   hasClientReturnPath: boolean
   clientDeviceOutput: string
+}
+
+const LOAD_BALANCER_TYPES = new Set([
+  'load_balancer',
+  'aws_alb',
+  'kubernetes',
+  'aws_eks',
+  'service_mesh',
+])
+
+const CACHE_TYPES = new Set(['cache', 'aws_elasticache'])
+
+function stableHash(value: string): number {
+  let hash = 2166136261
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
+
+export function advanceClientRequestSequence(nodes: DesignNode[]): DesignNode[] {
+  return nodes.map((node) =>
+    node.type === 'client'
+      ? {
+          ...node,
+          config: {
+            ...(node.config ?? {}),
+            requestSequence: (node.config?.requestSequence ?? 0) + 1,
+          },
+        }
+      : node,
+  )
 }
 
 /**
@@ -80,7 +118,7 @@ export function analyzeAndSimulate(
       insight: 'Add modules to the canvas to simulate request flow.',
       hasClientReturnPath: false,
       clientDeviceOutput:
-        'Add a Client Device and wire request + response/push paths to preview what the device receives.',
+        'Add a Client Device and connect it to an entry point. Normal responses will return over the request path; explicit return links are only needed for unsolicited push.',
     }
   }
 
@@ -100,6 +138,22 @@ export function analyzeAndSimulate(
 
   // Start BFS from client nodes; fallback to root nodes (0 incoming edges) or first node
   const clients = nodes.filter((n) => n.type === 'client')
+  const clientIds = new Set(clients.map((c) => c.id))
+  const primaryClient = clients[0]
+  const clientRuntime = primaryClient
+    ? resolveNodeConfig(primaryClient)
+    : undefined
+  const httpMethod = clientRuntime?.httpMethod ?? 'GET'
+  const requestUrl = clientRuntime?.requestUrl ?? 'http://api.local/'
+  const requestBody = clientRuntime?.requestBody?.trim() ?? ''
+  const clientIpAddress = clientRuntime?.clientIpAddress ?? '203.0.113.10'
+  let requestPath = '/'
+  try {
+    const parsedRequestUrl = new URL(requestUrl)
+    requestPath = `${parsedRequestUrl.pathname}${parsedRequestUrl.search}`
+  } catch {
+    requestPath = requestUrl
+  }
   const roots =
     clients.length > 0
       ? clients
@@ -109,57 +163,682 @@ export function analyzeAndSimulate(
   const steps: SimulationStep[] = []
   const visitedNodes = new Set<string>(startNodes.map((n) => n.id))
   const visitedEdges = new Set<string>()
+  const requestEdges: DesignEdge[] = []
+  const asyncQueueRootIds = new Set<string>()
+  const pendingPushEdges: DesignEdge[] = []
+  const failedClientIds = new Set<string>()
+  const failedNodeIds = new Set<string>()
+  const dnsProxyEdgeIds = new Set<string>()
+  const routeDescriptions = new Map<string, string>()
+  let requestStatus = 200
+  let requestResponseBody = '{"ok":true}'
+  let runtimeFailure: string | null = null
+  const clientOffline = clients.some(
+    (client) => !resolveNodeConfig(client).enabled,
+  )
+  if (clientOffline) {
+    requestStatus = 503
+    requestResponseBody = '{"error":"Client offline"}'
+    runtimeFailure = 'The client is offline and cannot send the request.'
+    clients
+      .filter((client) => !resolveNodeConfig(client).enabled)
+      .forEach((client) => failedClientIds.add(client.id))
+  }
 
   steps.push({
     index: 0,
     edgeIds: [],
     nodeIds: startNodes.map((n) => n.id),
-    description: `Client requests arrive (${trafficRps.toLocaleString()} req/s) at ${startNodes.map((n) => n.name).join(', ')}.`,
+    stage: 'init',
+    packetKind: clientOffline ? 'failed' : 'request',
+    durationMs: 900,
+    description: clientOffline
+      ? runtimeFailure ?? 'Client offline.'
+      : `${startNodes.map((n) => n.name).join(', ')} sends ${httpMethod} ${requestPath}${requestBody ? ` with body ${requestBody.slice(0, 100)}` : ''} (${trafficRps.toLocaleString()} req/s).`,
   })
+
+  const stagePriority = (node: DesignNode): number => {
+    if (node.type === 'dns' || node.type === 'aws_route53') return 100
+    if (node.type === 'cdn' || node.type === 'aws_cloudfront' || node.type === 'blob_cdn_origin' || node.type === 'cdn_edge_worker') return 95
+    if (node.type === 'firewall' || node.type === 'aws_waf') return 90
+    if (node.type === 'api_gateway' || node.type === 'aws_api_gateway' || node.type === 'graphql_api' || node.type === 'grpc_gateway' || node.type === 'llm_gateway' || node.type === 'nginx_ingress' || node.type === 'reverse_proxy') return 85
+    if (node.type === 'load_balancer' || node.type === 'aws_alb' || node.type === 'kubernetes' || node.type === 'aws_eks' || node.type === 'service_mesh') return 80
+    if (node.type === 'auth' || node.type === 'aws_cognito' || node.type === 'rate_limiter' || node.type === 'circuit_breaker') return 75
+    if (node.type === 'cache' || node.type === 'aws_elasticache') return 70
+    if (node.type === 'search' || node.type === 'rag_indexer' || node.type === 'vector_db') return 68
+    if (node.type === 'queue' || node.type === 'aws_sqs_sns' || node.type === 'kafka_broker' || node.type === 'rabbitmq_broker' || node.type === 'event_stream') return 60
+    if (node.type === 'worker' || node.type === 'etl_pipeline' || node.type === 'temporal_workflow' || node.type === 'cron') return 55
+    if (getComponentArchetype(node.type) === 'database') return 50
+    if (getComponentArchetype(node.type) === 'compute') return 65
+    return 40
+  }
+
+  const stageForNode = (node: DesignNode): NonNullable<SimulationStep['stage']> => {
+    if (node.type === 'dns' || node.type === 'aws_route53') return 'dns'
+    if (node.type === 'cdn' || node.type === 'aws_cloudfront' || node.type === 'blob_cdn_origin' || node.type === 'cdn_edge_worker') return 'edge'
+    if (node.type === 'firewall' || node.type === 'aws_waf') return 'security'
+    if (node.type === 'api_gateway' || node.type === 'aws_api_gateway' || node.type === 'graphql_api' || node.type === 'grpc_gateway' || node.type === 'llm_gateway' || node.type === 'nginx_ingress' || node.type === 'reverse_proxy') return 'gateway'
+    if (node.type === 'load_balancer' || node.type === 'aws_alb' || node.type === 'kubernetes' || node.type === 'aws_eks' || node.type === 'service_mesh') return 'load_balance'
+    if (node.type === 'auth' || node.type === 'aws_cognito' || node.type === 'rate_limiter' || node.type === 'circuit_breaker') return 'auth'
+    if (node.type === 'cache' || node.type === 'aws_elasticache') return 'cache'
+    if (getComponentArchetype(node.type) === 'queue') return 'queue'
+    if (getComponentArchetype(node.type) === 'database') return 'database'
+    return 'compute'
+  }
+
+  const descriptionForNode = (edge: DesignEdge, target: DesignNode): {
+    description: string
+    packetKind: PacketKind
+  } => {
+    const label = (edge.label ?? '').toLowerCase()
+    const stage = stageForNode(target)
+    const isWriteRequest = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(httpMethod)
+    let packetKind: PacketKind =
+      isWriteRequest || /post|put|patch|write|insert|update|delete/.test(label)
+        ? 'write'
+        : /query|select|cache|read|get/.test(label)
+          ? 'pull_query'
+          : 'request'
+
+    switch (stage) {
+      case 'dns':
+        return {
+          description: `DNS resolves ${target.name} to an available server IP.`,
+          packetKind: 'request',
+        }
+      case 'edge':
+        return {
+          description: `${target.name} checks the edge cache; a hit can return directly, while a miss continues upstream.`,
+          packetKind: 'request',
+        }
+      case 'security':
+        return {
+          description: `${target.name} applies network security and traffic filtering before forwarding the request.`,
+          packetKind: 'request',
+        }
+      case 'gateway': {
+        const config = resolveNodeConfig(target)
+        return {
+          description: `${target.name} authenticates and dispatches ${httpMethod} ${requestPath} with ${config.tlsTermination ?? 'configured'} TLS handling${config.compressionEnabled ? ' and compression' : ''}.`,
+          packetKind: 'request',
+        }
+      }
+      case 'load_balance':
+        return {
+          description: `${target.name} applies its routing policy and selects a healthy compute instance.`,
+          packetKind: 'request',
+        }
+      case 'auth':
+        if (target.type === 'rate_limiter') {
+          const config = resolveNodeConfig(target)
+          return {
+            description: `${target.name} checks the ${config.rateLimitAlgorithm ?? 'token_bucket'} quota for ${trafficRps.toLocaleString()} req/s and forwards requests within the configured allowance.`,
+            packetKind: 'request',
+          }
+        }
+        return {
+          description: `${target.name} authorizes the request and enforces configured limits.`,
+          packetKind: 'request',
+        }
+      case 'cache':
+        return {
+          description: `${target.name} checks cached data; cache hits avoid the database, misses continue to storage.`,
+          packetKind: 'pull_query',
+        }
+      case 'queue': {
+        const config = resolveNodeConfig(target)
+        return {
+          description: `${target.name} accepts the job using ${config.deliveryMode ?? 'concurrent_batch'} delivery across ${config.partitionCount ?? config.instances} partition(s), batch size ${config.batchSize ?? 1}.`,
+          packetKind: 'async_job',
+        }
+      }
+      case 'database': {
+        const config = resolveNodeConfig(target)
+        const topology =
+          config.replicationMode === 'sharded_cluster'
+            ? `${config.shardCount ?? 4} ${config.shardKeyStrategy ?? 'consistent_hash'} shards`
+            : config.replicationMode === 'primary_read_replica'
+              ? `primary with ${config.instances} read replica(s)`
+              : config.replicationMode ?? 'single_primary'
+        return {
+          description: `${target.name} routes this ${packetKind === 'write' ? 'write to the primary' : 'read operation'} through its ${topology} using ${config.consistencyMode ?? 'strong_acid'} consistency.`,
+          packetKind:
+            packetKind === 'write' ? 'write' : 'pull_query',
+        }
+      }
+      default:
+        return {
+          description: `${target.name} processes the request and prepares the next response or downstream call.`,
+          packetKind,
+        }
+    }
+  }
+
+  const rejectAtNode = (
+    edge: DesignEdge,
+    target: DesignNode,
+    stage: NonNullable<SimulationStep['stage']>,
+    status: number,
+    reason: string,
+    body: string,
+  ) => {
+    requestStatus = status
+    requestResponseBody = body
+    runtimeFailure = reason
+    failedNodeIds.add(target.id)
+    steps.push({
+      index: steps.length,
+      edgeIds: [edge.id],
+      nodeIds: [edge.from, edge.to],
+      stage,
+      packetKind: 'failed',
+      durationMs: resolveNodeConfig(target).processingDelayMs ?? 1,
+      description: reason,
+    })
+    hop += 1
+  }
 
   let frontier = startNodes.map((n) => n.id)
   let hop = 1
 
-  while (frontier.length > 0 && hop <= 10) {
+  while (frontier.length > 0 && hop <= 24) {
     const nextFrontier: string[] = []
-    const stepEdges: DesignEdge[] = []
+    let addedStep = false
 
     for (const fromId of frontier) {
-      for (const edge of outgoing.get(fromId) ?? []) {
-        if (visitedEdges.has(edge.id)) continue
+      if (failedClientIds.has(fromId) || failedNodeIds.has(fromId)) continue
+      let orderedEdges = (outgoing.get(fromId) ?? [])
+        .filter((edge) => !visitedEdges.has(edge.id))
+        .sort((a, b) => {
+          const nodeA = nodeById.get(a.to)
+          const nodeB = nodeById.get(b.to)
+          return (stagePriority(nodeB ?? nodes[0]) - stagePriority(nodeA ?? nodes[0]))
+        })
+
+      const sourceNode = nodeById.get(fromId)
+      if (sourceNode && LOAD_BALANCER_TYPES.has(sourceNode.type) && orderedEdges.length > 1) {
+        const sourceConfig = resolveNodeConfig(sourceNode)
+        const candidates = orderedEdges.filter((edge) => {
+          const backend = nodeById.get(edge.to)
+          return (
+            backend &&
+            resolveNodeConfig(backend).enabled &&
+            computeNodeCapabilities(backend, trafficRps).effectiveCapacityRps >= trafficRps
+          )
+        })
+        const available = candidates.length > 0 ? candidates : orderedEdges
+        const algorithm = sourceConfig.routingAlgorithm ?? 'round_robin'
+        const requestSeed = `${clientIpAddress}:${httpMethod}:${requestPath}:${trafficRps}`
+        let selectedEdge: DesignEdge
+
+        if (algorithm === 'least_connections') {
+          selectedEdge = [...available].sort((a, b) => {
+            const nodeA = nodeById.get(a.to)
+            const nodeB = nodeById.get(b.to)
+            if (!nodeA || !nodeB) return 0
+            const connectionsA = computeNodeCapabilities(nodeA, trafficRps).estimatedActiveConns
+            const connectionsB = computeNodeCapabilities(nodeB, trafficRps).estimatedActiveConns
+            return connectionsA - connectionsB || a.id.localeCompare(b.id)
+          })[0]
+        } else if (algorithm === 'weighted') {
+          const weights = available.map((edge) =>
+            Math.max(1, resolveNodeConfig(nodeById.get(edge.to) ?? sourceNode).routingWeight ?? 1),
+          )
+          const totalWeight = weights.reduce((sum, weight) => sum + weight, 0)
+          let selectedWeight =
+            (stableHash(requestSeed) + (clientRuntime?.requestSequence ?? 0)) % totalWeight
+          let selectedIndex = 0
+          for (let index = 0; index < weights.length; index += 1) {
+            selectedWeight -= weights[index]
+            if (selectedWeight < 0) {
+              selectedIndex = index
+              break
+            }
+          }
+          selectedEdge = available[selectedIndex]
+        } else {
+          const selectedIndex =
+            algorithm === 'ip_hash'
+              ? stableHash(clientIpAddress) % available.length
+              : algorithm === 'round_robin'
+                ? (clientRuntime?.requestSequence ?? 0) % available.length
+                : stableHash(requestSeed) % available.length
+          selectedEdge = available[selectedIndex]
+        }
+
+        if (selectedEdge) {
+          const selectedBackend = nodeById.get(selectedEdge.to)
+          const targetWeight = Math.max(
+            1,
+            resolveNodeConfig(selectedBackend ?? sourceNode).routingWeight ?? 1,
+          )
+          routeDescriptions.set(
+            selectedEdge.id,
+            `${sourceNode.name} selected ${selectedBackend?.name ?? 'a backend'} using ${algorithm.replace('_', ' ')}${algorithm === 'weighted' ? ` (target weight ${targetWeight})` : ''}.`,
+          )
+          orderedEdges = [selectedEdge]
+        }
+      }
+
+      for (const edge of orderedEdges) {
+        if (failedClientIds.has(fromId) || failedNodeIds.has(fromId)) continue
         visitedEdges.add(edge.id)
-        stepEdges.push(edge)
-        if (!visitedNodes.has(edge.to)) {
-          visitedNodes.add(edge.to)
+        addedStep = true
+        const target = nodeById.get(edge.to)
+        if (!target) continue
+        if (
+          target.type === 'client' &&
+          /websocket|wss|push|notification|live update|sse/i.test(edge.label)
+        ) {
+          pendingPushEdges.push(edge)
+          continue
+        }
+        const isAsyncEnqueue = getComponentArchetype(target.type) === 'queue'
+        if (!isAsyncEnqueue) requestEdges.push(edge)
+
+        if (target.type === 'dns' || target.type === 'aws_route53') {
+            const dnsConfig = resolveNodeConfig(target)
+            const clientConfig = resolveNodeConfig(nodeById.get(edge.from) ?? primaryClient ?? target)
+            const hostname = (() => {
+              try {
+                return new URL(clientConfig.requestUrl ?? requestUrl).hostname.toLowerCase()
+              } catch {
+                return ''
+              }
+            })()
+            const record = (dnsConfig.dnsRecords ?? '')
+              .split(/\r?\n/)
+              .map((line) => line.trim())
+              .filter(Boolean)
+              .map((line) => {
+                const separator = line.indexOf('=')
+                if (separator < 0) return null
+                return {
+                  hostname: line.slice(0, separator).trim().toLowerCase(),
+                  ipAddress: line.slice(separator + 1).trim(),
+                }
+              })
+              .find((entry) => entry?.hostname === hostname)
+            const resolvedServer = record
+              ? nodes.find(
+                  (candidate) =>
+                    candidate.id !== target.id &&
+                    candidate.type !== 'client' &&
+                    candidate.type !== 'dns' &&
+                    candidate.type !== 'aws_route53' &&
+                    resolveNodeConfig(candidate).ipAddress === record.ipAddress,
+                )
+              : undefined
+            const routeStarts = [
+              ...(outgoing.get(edge.from) ?? [])
+                .filter((requestEdge) => {
+                  const nextNode = nodeById.get(requestEdge.to)
+                  return (
+                    nextNode &&
+                    nextNode.type !== 'dns' &&
+                    nextNode.type !== 'aws_route53'
+                  )
+                })
+                .map((requestEdge) => requestEdge.to),
+              ...(outgoing.get(target.id) ?? []).map(
+                (requestEdge) => requestEdge.to,
+              ),
+            ]
+            const routeVisited = new Set<string>()
+            const routeQueue = [...routeStarts]
+            while (routeQueue.length > 0) {
+              const routeNodeId = routeQueue.shift()
+              if (!routeNodeId || routeVisited.has(routeNodeId)) continue
+              routeVisited.add(routeNodeId)
+              for (const routeEdge of outgoing.get(routeNodeId) ?? []) {
+                const routeNode = nodeById.get(routeEdge.to)
+                if (!routeNode || routeNode.type === 'dns' || routeNode.type === 'aws_route53') continue
+                if (!routeVisited.has(routeNode.id)) routeQueue.push(routeNode.id)
+              }
+            }
+            const dnsError = !dnsConfig.enabled
+              ? `${target.name} is offline.`
+              : !hostname
+              ? `The client URL "${clientConfig.requestUrl ?? requestUrl}" is invalid.`
+              : !record
+                ? `DNS has no A record for ${hostname}.`
+                : !resolvedServer
+                  ? `${hostname} resolves to ${record.ipAddress}, but no component is registered at that IP.`
+                  : !resolveNodeConfig(resolvedServer).enabled
+                    ? `${hostname} resolves to ${record.ipAddress}, but ${resolvedServer.name} is offline.`
+                    : !routeVisited.has(resolvedServer.id)
+                      ? `${hostname} resolves to ${record.ipAddress} (${resolvedServer.name}), but the server is not reachable through the connected request path.`
+                    : null
+
+            steps.push({
+              index: steps.length,
+              edgeIds: [edge.id],
+              nodeIds: [edge.from, edge.to],
+              stage: 'dns',
+              packetKind: dnsError ? 'failed' : 'request',
+              durationMs: dnsConfig.processingDelayMs ?? 2,
+              description: dnsError
+                ? `${target.name} lookup failed: ${dnsError}`
+                : `${target.name} resolves ${hostname} to ${record?.ipAddress}; the client can now contact ${resolvedServer?.name}.`,
+            })
+            hop += 1
+
+            if (dnsError) {
+              failedClientIds.add(edge.from)
+              requestStatus = 502
+              requestResponseBody = JSON.stringify({ error: 'DNS resolution failed', detail: dnsError })
+              runtimeFailure = dnsError
+              continue
+            }
+
+            steps.push({
+              index: steps.length,
+              edgeIds: [edge.id],
+              responseEdgeIds: [edge.id],
+              responseReverseEdgeIds: [edge.id],
+              nodeIds: [edge.to, edge.from],
+              stage: 'dns',
+              packetKind: 'response',
+              durationMs: 650,
+              description: `${target.name} returns ${record?.ipAddress} to the client. HTTP ${httpMethod} ${requestPath} may proceed.`,
+            })
+
+            const hasDirectEndpoint = (outgoing.get(edge.from) ?? []).some(
+              (requestEdge) => {
+                const nextNode = nodeById.get(requestEdge.to)
+                return (
+                  nextNode &&
+                  nextNode.type !== 'dns' &&
+                  nextNode.type !== 'aws_route53'
+                )
+              },
+            )
+            if (!hasDirectEndpoint && (outgoing.get(target.id)?.length ?? 0) > 0) {
+              nextFrontier.push(target.id)
+              dnsProxyEdgeIds.add(edge.id)
+            }
+            continue
+          }
+
+        const stage = stageForNode(target)
+        const targetConfig = resolveNodeConfig(target)
+        if (!targetConfig.enabled) {
+          rejectAtNode(
+            edge,
+            target,
+            stage,
+            503,
+            `${target.name} is offline and rejected the request.`,
+            JSON.stringify({ error: 'Service unavailable', component: target.name }),
+          )
+          continue
+        }
+
+        const blockedPath = (targetConfig.blockedPaths ?? '')
+          .split(/\r?\n/)
+          .map((path) => path.trim())
+          .filter(Boolean)
+          .find((path) => requestPath.split('?')[0].startsWith(path))
+        if ((target.type === 'firewall' || target.type === 'aws_waf') && blockedPath) {
+          rejectAtNode(
+            edge,
+            target,
+            stage,
+            403,
+            `${target.name} blocked ${requestPath} because it matches denied path "${blockedPath}".`,
+            JSON.stringify({ error: 'Forbidden', path: requestPath }),
+          )
+          continue
+        }
+
+        const targetCapabilities = computeNodeCapabilities(target, trafficRps)
+        const isRateLimiter = target.type === 'rate_limiter'
+        const isApiGateway = target.type === 'api_gateway' || target.type === 'aws_api_gateway'
+        const rateLimit = targetConfig.rateLimitRps
+        let rateLimitBurstCapacity = 0
+        if ((isRateLimiter || isApiGateway) && rateLimit !== undefined) {
+          rateLimitBurstCapacity =
+            isRateLimiter && targetConfig.rateLimitAlgorithm === 'token_bucket'
+              ? (targetConfig.rateLimitBurst ?? 0) * targetCapabilities.activeInstances
+              : 0
+          const allowedRps = rateLimit * targetCapabilities.activeInstances + rateLimitBurstCapacity
+          if (trafficRps > allowedRps) {
+            rejectAtNode(
+              edge,
+              target,
+              stage,
+              429,
+              `${target.name} rejected ${trafficRps.toLocaleString()} req/s: configured ${targetConfig.rateLimitAlgorithm ?? 'steady-window'} quota is ${allowedRps.toLocaleString()} req/s including burst.`,
+              JSON.stringify({ error: 'Too Many Requests', limit: allowedRps }),
+            )
+            continue
+          }
+        }
+
+        const isQueue = getComponentArchetype(target.type) === 'queue'
+        let queueBackpressureDescription: string | null = null
+        if (isQueue && trafficRps > targetCapabilities.effectiveCapacityRps) {
+          const backlog = Math.ceil(trafficRps - targetCapabilities.effectiveCapacityRps)
+          const maxQueueDepth = targetConfig.maxQueueDepth ?? 25000
+          if (backlog > maxQueueDepth && targetConfig.backpressurePolicy !== 'block_producer') {
+            const status = targetConfig.backpressurePolicy === 'shed_429' ? 429 : 503
+            rejectAtNode(
+              edge,
+              target,
+              stage,
+              status,
+              `${target.name} reached its ${maxQueueDepth.toLocaleString()}-message buffer limit and applied ${targetConfig.backpressurePolicy === 'shed_429' ? 'load shedding' : 'tail drop'}.`,
+              JSON.stringify({ error: 'Queue capacity exceeded', backlog, maxQueueDepth }),
+            )
+            continue
+          }
+          queueBackpressureDescription =
+            targetConfig.backpressurePolicy === 'block_producer'
+              ? `${target.name} is backpressuring the producer; estimated backlog is ${backlog.toLocaleString()} messages.`
+              : `${target.name} buffers an estimated ${backlog.toLocaleString()} messages while consumers drain at ${targetCapabilities.effectiveCapacityRps.toLocaleString()} req/s.`
+        } else if (
+          !isQueue &&
+          targetCapabilities.effectiveCapacityRps + rateLimitBurstCapacity < trafficRps
+        ) {
+          rejectAtNode(
+            edge,
+            target,
+            stage,
+            503,
+            `${target.name} is overloaded: incoming ${trafficRps.toLocaleString()} req/s exceeds its ${targetCapabilities.effectiveCapacityRps.toLocaleString()} req/s capacity.`,
+            JSON.stringify({ error: 'Service overloaded', capacityRps: targetCapabilities.effectiveCapacityRps }),
+          )
+          continue
+        }
+
+        const isCache = CACHE_TYPES.has(target.type)
+        const cacheMode = targetConfig.cacheMode ?? 'probabilistic'
+        const cacheRoll = stableHash(`${target.id}:${httpMethod}:${requestPath}`) % 100
+        const cacheHit =
+          isCache &&
+          httpMethod === 'GET' &&
+          (cacheMode === 'always_hit' ||
+            (cacheMode === 'probabilistic' &&
+              cacheRoll < (targetConfig.cacheHitTargetPct ?? 82)))
+        const firstVisit = !visitedNodes.has(edge.to)
+        if (firstVisit) visitedNodes.add(edge.to)
+        if (isAsyncEnqueue) {
+          asyncQueueRootIds.add(edge.to)
+        } else if (firstVisit && !cacheHit) {
           nextFrontier.push(edge.to)
         }
+
+        const detail = descriptionForNode(edge, target)
+        if (isCache) {
+          detail.description = cacheHit
+            ? `${target.name} cache hit for ${requestPath}; returns the cached value without contacting downstream storage.`
+            : `${target.name} cache miss for ${requestPath}; forwards the request to its configured origin.`
+        }
+        const selectedRoute = routeDescriptions.get(edge.id)
+        if (selectedRoute) detail.description = `${selectedRoute} ${detail.description}`
+        if (queueBackpressureDescription) {
+          detail.description = `${detail.description} ${queueBackpressureDescription}`
+        }
+
+        if (cacheHit) {
+          requestStatus = targetConfig.responseStatus ?? 200
+          requestResponseBody = targetConfig.responseBody ?? '{"cached":true}'
+        } else if (
+          target.type === 'service' ||
+          getComponentArchetype(target.type) === 'compute' ||
+          targetConfig.responseStatus !== undefined ||
+          targetConfig.responseBody !== undefined
+        ) {
+          requestStatus = targetConfig.responseStatus ?? 200
+          requestResponseBody = targetConfig.responseBody ?? '{"ok":true}'
+          if (requestStatus >= 400) {
+            runtimeFailure = `${target.name} returned HTTP ${requestStatus}.`
+          }
+        }
+        const durationMs = Math.min(
+          1800,
+          Math.max(650, (targetConfig.processingDelayMs ?? 40) + (targetConfig.networkLatencyMs ?? 20)),
+        )
+
+        steps.push({
+          index: hop,
+          edgeIds: [edge.id],
+          nodeIds: [edge.from, edge.to],
+          stage,
+          packetKind: detail.packetKind,
+          durationMs,
+          description: detail.description,
+        })
+        hop += 1
       }
     }
 
-    if (stepEdges.length === 0) break
-
-    const activeNodeIds = Array.from(
-      new Set(stepEdges.flatMap((e) => [e.from, e.to])),
-    )
-    const sampleLabels = Array.from(
-      new Set(stepEdges.map((e) => e.label).filter(Boolean)),
-    ).slice(0, 3)
-
-    const targetNames = Array.from(
-      new Set(stepEdges.map((e) => nodeById.get(e.to)?.name ?? e.to)),
-    )
-
-    steps.push({
-      index: hop,
-      edgeIds: stepEdges.map((e) => e.id),
-      nodeIds: activeNodeIds,
-      description: `Hop ${hop}: Flow routes to ${targetNames.slice(0, 3).join(', ')}${
-        targetNames.length > 3 ? ` (+${targetNames.length - 3} more)` : ''
-      }${sampleLabels.length > 0 ? ` via ${sampleLabels.join(', ')}` : ''}.`,
-    })
-
+    if (!addedStep) break
     frontier = nextFrontier
-    hop += 1
+  }
+
+  // Return one real hop at a time, from the final processing tier back to the client.
+  if (clients.length > 0 && requestEdges.length > 0) {
+    const responseEdges = [...requestEdges]
+      .reverse()
+      .filter((edge) => {
+        const target = nodeById.get(edge.to)
+        return (
+          (target?.type !== 'dns' && target?.type !== 'aws_route53') ||
+          dnsProxyEdgeIds.has(edge.id)
+        )
+      })
+    responseEdges.forEach((edge) => {
+      const responseFrom = nodeById.get(edge.to)
+      const responseTo = nodeById.get(edge.from)
+      if (!responseFrom || !responseTo) return
+
+      steps.push({
+        index: steps.length,
+        edgeIds: [edge.id],
+        responseEdgeIds: [edge.id],
+        responseReverseEdgeIds: [edge.id],
+        nodeIds: [edge.to, edge.from],
+        stage: 'response',
+        packetKind: 'response',
+        durationMs: 850,
+        description: clientIds.has(responseTo.id)
+          ? `${responseFrom.name} returns HTTP ${requestStatus} to ${responseTo.name}: ${requestResponseBody}`
+          : `${responseFrom.name} forwards the HTTP ${requestStatus} response to ${responseTo.name}.`,
+      })
+    })
+  }
+
+  for (const edge of pendingPushEdges) {
+    const source = nodeById.get(edge.from)
+    const target = nodeById.get(edge.to)
+    if (!source || !target) continue
+    steps.push({
+      index: steps.length,
+      edgeIds: [edge.id],
+      nodeIds: [source.id, target.id],
+      stage: 'response',
+      packetKind: 'response',
+      durationMs: 850,
+      description: `${source.name} pushes an unsolicited update to ${target.name}.`,
+    })
+  }
+
+  let asyncFrontier = [...asyncQueueRootIds]
+  const asyncVisitedNodes = new Set<string>(asyncQueueRootIds)
+  const asyncVisitedEdges = new Set<string>()
+  let asyncHop = 0
+  while (asyncFrontier.length > 0 && asyncHop < 24) {
+    const nextAsyncFrontier: string[] = []
+    for (const fromId of asyncFrontier) {
+      const source = nodeById.get(fromId)
+      if (!source) continue
+
+      const asyncEdges = (outgoing.get(fromId) ?? [])
+        .filter((edge) => !asyncVisitedEdges.has(edge.id))
+        .sort((a, b) => {
+          const nodeA = nodeById.get(a.to)
+          const nodeB = nodeById.get(b.to)
+          return stagePriority(nodeB ?? source) - stagePriority(nodeA ?? source)
+        })
+
+      for (const edge of asyncEdges) {
+        asyncVisitedEdges.add(edge.id)
+        const target = nodeById.get(edge.to)
+        if (!target) continue
+
+        const targetConfig = resolveNodeConfig(target)
+        const targetCapabilities = computeNodeCapabilities(target, trafficRps)
+        const targetIsQueue = getComponentArchetype(target.type) === 'queue'
+        let failure: string | null = null
+        if (!targetConfig.enabled) {
+          failure = `${target.name} is offline; this asynchronous job cannot continue.`
+        } else if (
+          targetIsQueue &&
+          trafficRps > targetCapabilities.effectiveCapacityRps
+        ) {
+          const backlog = Math.ceil(trafficRps - targetCapabilities.effectiveCapacityRps)
+          const maxQueueDepth = targetConfig.maxQueueDepth ?? 25000
+          if (backlog > maxQueueDepth && targetConfig.backpressurePolicy !== 'block_producer') {
+            failure = `${target.name} reached its ${maxQueueDepth.toLocaleString()}-message buffer limit.`
+          }
+        } else if (
+          !targetIsQueue &&
+          targetCapabilities.effectiveCapacityRps < trafficRps
+        ) {
+          failure = `${target.name} is overloaded and cannot process the asynchronous job.`
+        }
+
+        const isPushToClient =
+          target.type === 'client' &&
+          /websocket|wss|push|notification|live update|sse/i.test(edge.label)
+        const firstVisit = !asyncVisitedNodes.has(target.id)
+        asyncVisitedNodes.add(target.id)
+        steps.push({
+          index: steps.length,
+          edgeIds: [edge.id],
+          nodeIds: [source.id, target.id],
+          stage: failure ? stageForNode(target) : isPushToClient ? 'response' : stageForNode(target),
+          packetKind: failure ? 'failed' : isPushToClient ? 'response' : 'async_job',
+          durationMs: Math.min(
+            1800,
+            Math.max(650, (targetConfig.processingDelayMs ?? 40) + (targetConfig.networkLatencyMs ?? 20)),
+          ),
+          description:
+            failure ??
+            (isPushToClient
+              ? `${source.name} pushes an unsolicited update to ${target.name}.`
+              : target.type === 'worker'
+                ? `${target.name} consumes asynchronous work from ${source.name} and processes the job.`
+                : `${source.name} delivers asynchronous work to ${target.name}.`),
+        })
+        if (firstVisit && !failure && target.type !== 'client') {
+          nextAsyncFrontier.push(target.id)
+        }
+      }
+    }
+    asyncFrontier = nextAsyncFrontier
+    asyncHop += 1
   }
 
   const hasType = (type: DesignNode['type']) => nodes.some((n) => n.type === type)
@@ -308,15 +987,10 @@ export function analyzeAndSimulate(
       health = 'warn'
       reason = 'Disconnected module — drag a connection handle to wire it into the flow.'
     } else if (node.type === 'client') {
-      const hasReturnPath = (incomingCount.get(node.id) ?? 0) > 0
       const hasOutgoing = (outgoing.get(node.id)?.length ?? 0) > 0
-      if (hasOutgoing && !hasReturnPath) {
+      if (!hasOutgoing) {
         health = 'warn'
-        reason =
-          'Requests leave this client, but no return/response/push edge connects back — client stalls without visible output.'
-        optimizationTipSet.add(
-          `Add a return edge back to ${node.name} (e.g. "200 JSON Response", "SSE Stream", or "Push Notification") so the device receives output.`,
-        )
+        reason = 'Client has no outbound request connection, so traffic cannot enter the architecture.'
       } else if (trafficRps >= 25000 && !hasCdn) {
         health = 'warn'
         reason = 'High global traffic without a CDN or CloudFront — origin serves static traffic.'
@@ -635,17 +1309,33 @@ export function analyzeAndSimulate(
     }
   }
 
-  const clientIds = new Set(clients.map((c) => c.id))
-  const clientReturnEdges = edges.filter(
-    (e) => nodeById.has(e.from) && nodeById.has(e.to) && clientIds.has(e.to),
+  const explicitClientReturnEdges = edges.filter(
+    (edge) =>
+      (clientIds.has(edge.to) || (edge.bidirectional && clientIds.has(edge.from))) &&
+      nodeById.has(edge.from) &&
+      nodeById.has(edge.to),
   )
-  const hasExplicitClientReturn = clientReturnEdges.length > 0
+  const clientRequestEdges = requestEdges.filter((edge) =>
+    clientIds.has(edge.from),
+  )
+  const clientReturnEdges = [
+    ...explicitClientReturnEdges,
+    ...clientRequestEdges.filter(
+      (requestEdge) =>
+        !explicitClientReturnEdges.some((returnEdge) => returnEdge.id === requestEdge.id),
+    ),
+  ]
   const hasClientReturnPath =
-    clients.length === 0 ? edges.length > 0 : hasExplicitClientReturn
+    clients.length === 0
+      ? edges.length > 0
+      : explicitClientReturnEdges.length > 0 || clientRequestEdges.length > 0
 
   const returnChannels = clientReturnEdges
     .map((e) => {
-      const fromName = nodeById.get(e.from)?.name ?? 'Backend'
+      const fromName =
+        clientIds.has(e.from)
+          ? (nodeById.get(e.to)?.name ?? 'Backend')
+          : (nodeById.get(e.from)?.name ?? 'Backend')
       const edgeLabel = e.label?.trim() || 'Response'
       return `${fromName} (${edgeLabel})`
     })
@@ -654,13 +1344,15 @@ export function analyzeAndSimulate(
   let clientDeviceOutput = ''
   if (clients.length === 0) {
     clientDeviceOutput =
-      'No Client Device node on the canvas — add a Client Device and wire return links (e.g. 200 JSON, WSS Push) to observe end-user output.'
+      'No Client Device node on the canvas — add one and connect it to an entry point to observe request and response flow.'
+  } else if (runtimeFailure) {
+    clientDeviceOutput = `Request failed with HTTP ${requestStatus}: ${runtimeFailure} Response body: ${requestResponseBody}`
   } else if (edges.length === 0) {
     clientDeviceOutput =
-      'Client Device is unconnected — wire outbound requests and a return link so the device can receive responses.'
-  } else if (!hasExplicitClientReturn) {
+      'Client Device is unconnected — connect it to DNS, an edge service, or an API entry point. Normal responses return over the request path.'
+  } else if (!hasClientReturnPath) {
     clientDeviceOutput =
-      'One-way pipeline detected: data flows into backend containers, but 0 return links come back to the Client Device. The device sees a hanging loading spinner or HTTP 504 timeout until you wire a Response, Stream, or Push edge back to Client.'
+      'No request path leaves the Client Device yet. Connect it to DNS, an edge service, or an API entry point to start the request flow.'
   } else if (bottleneckCount > 0) {
     clientDeviceOutput = `Degraded response via ${returnChannels.join(', ')}: device sees intermittent HTTP 503 / timeout spikes (p95 ${p95LatencyMs}ms, goodput ${effectiveThroughputRps.toLocaleString()}/${trafficRps.toLocaleString()} rps) until overloaded tiers are scaled.`
   } else if (
@@ -668,9 +1360,9 @@ export function analyzeAndSimulate(
       /wss|websocket|ws|stream|sse|token|live|push|notify/.test(e.label.toLowerCase()),
     )
   ) {
-    clientDeviceOutput = `Live closed-loop output via ${returnChannels.join(', ')}: client device receives real-time pushed events / streamed updates at ~${estimatedLatencyMs}ms p50 (${p95LatencyMs}ms p95)${hasCache || hasCdn ? ` with ${cacheHitRatePct}% edge/cache offload` : ''}.`
+    clientDeviceOutput = `Live output via ${returnChannels.join(', ')}: client device receives real-time pushed events / streamed updates at ~${estimatedLatencyMs}ms p50 (${p95LatencyMs}ms p95)${hasCache || hasCdn ? ` with ${cacheHitRatePct}% edge/cache offload` : ''}.`
   } else {
-    clientDeviceOutput = `Healthy closed-loop output via ${returnChannels.join(', ')}: client device renders HTTP 200 JSON/UI state in ~${estimatedLatencyMs}ms p50 (${p95LatencyMs}ms p95)${hasCache || hasCdn ? `, ${cacheHitRatePct}% served fast from cache/CDN` : ''}.`
+    clientDeviceOutput = `Healthy response via ${returnChannels.join(', ')}: HTTP ${requestStatus} ${requestResponseBody} travels back over the request connection in ~${estimatedLatencyMs}ms p50 (${p95LatencyMs}ms p95)${hasCache || hasCdn ? `, ${cacheHitRatePct}% served fast from cache/CDN` : ''}.`
   }
 
   return {

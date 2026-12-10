@@ -61,14 +61,14 @@ export const COURSE_TRACKS: CourseTrack[] = [
     modules: [
       {
         architectureId: 'rate-limiter',
-        problemId: 'sliding-window-limiter',
-        lessonTitle: 'API Rate Limiting & Sliding Window Queues',
+        problemId: 'leetcode-sliding-window-maximum',
+        lessonTitle: 'Sliding Window Maximum',
         minutes: 20,
       },
       {
         architectureId: 'news-feed',
-        problemId: 'lru-cache',
-        lessonTitle: 'Social Timeline Caching & O(1) LRU Eviction',
+        problemId: 'leetcode-lru-cache',
+        lessonTitle: 'LRU Cache',
         minutes: 25,
       },
     ],
@@ -85,14 +85,14 @@ export const COURSE_TRACKS: CourseTrack[] = [
     modules: [
       {
         architectureId: 'ecommerce',
-        problemId: 'two-sum',
-        lessonTitle: 'High-Traffic Storefront & O(1) Hash Indexing',
+        problemId: 'leetcode-two-sum',
+        lessonTitle: 'Two Sum',
         minutes: 25,
       },
       {
         architectureId: 'fintech-ledger',
-        problemId: 'binary-search',
-        lessonTitle: 'Double-Entry Ledger & Sorted Binary Search',
+        problemId: 'leetcode-binary-search',
+        lessonTitle: 'Binary Search',
         minutes: 25,
       },
     ],
@@ -109,14 +109,14 @@ export const COURSE_TRACKS: CourseTrack[] = [
     modules: [
       {
         architectureId: 'aws-k8s',
-        problemId: 'bfs-service-routing',
-        lessonTitle: 'AWS + EKS Mesh & Shortest-Hop Graph BFS',
+        problemId: 'leetcode-word-ladder',
+        lessonTitle: 'Word Ladder',
         minutes: 30,
       },
       {
         architectureId: 'collab-workspace',
-        problemId: 'reverse-linked-list',
-        lessonTitle: 'Realtime WebSocket Canvas & Reverse Linked Lists',
+        problemId: 'leetcode-reverse-linked-list',
+        lessonTitle: 'Reverse Linked List',
         minutes: 25,
       },
     ],
@@ -133,20 +133,20 @@ export const COURSE_TRACKS: CourseTrack[] = [
     modules: [
       {
         architectureId: 'rag-saas',
-        problemId: 'bst-operations',
-        lessonTitle: 'Enterprise RAG Copilot & Binary Search Trees',
+        problemId: 'leetcode-kth-smallest-element-in-a-bst',
+        lessonTitle: 'Kth Smallest Element in a BST',
         minutes: 30,
       },
       {
         architectureId: 'n8n-ai',
-        problemId: 'valid-parentheses',
-        lessonTitle: 'n8n Automation & Stack Expression Validation',
+        problemId: 'leetcode-valid-parentheses',
+        lessonTitle: 'Valid Parentheses',
         minutes: 15,
       },
       {
         architectureId: 'video-streaming',
-        problemId: 'sliding-window-limiter',
-        lessonTitle: 'Global HLS Streaming & Edge Window Buffers',
+        problemId: 'leetcode-sliding-window-maximum',
+        lessonTitle: 'Sliding Window Maximum',
         minutes: 15,
       },
     ],

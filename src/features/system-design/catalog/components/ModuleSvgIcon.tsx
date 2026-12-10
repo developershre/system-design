@@ -52,7 +52,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from 'cn'
-import type { ModuleType } from '@/types/design'
+import type { ModuleType } from '@/features/system-design/types'
 
 const MODULE_ICON_MAP: Record<ModuleType, LucideIcon> = {
   client: Smartphone,

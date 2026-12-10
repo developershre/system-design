@@ -47,7 +47,7 @@ import type {
   DesignNode,
   ModuleType,
   ViewMode,
-} from "@/types/design";
+} from "@/features/system-design/types";
 import { cn } from "cn";
 
 export type SidebarTabId = "files" | "components";

@@ -12,7 +12,7 @@ import { BrandLogo } from '@/components/BrandLogo'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
-import type { ViewMode } from '@/types/design'
+import type { ViewMode } from '@/features/system-design/types'
 
 interface DesignHeaderProps {
   viewMode: ViewMode

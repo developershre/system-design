@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -10,7 +10,6 @@ import {
 import { CanvasFloatingToolbar } from '@/features/system-design/canvas/components/CanvasFloatingToolbar'
 import { ComponentPreview3D } from '@/features/system-design/catalog/components/ComponentPreview3D'
 import type { ContextMenuState } from '@/features/system-design/canvas/components/CanvasContextMenu'
-import { ModuleInfoCard } from '@/features/system-design/catalog/components/ModuleInfoCard'
 import { PacketLegend } from '@/features/system-design/canvas/components/PacketLegend'
 import { Button } from '@/components/ui/button'
 import { computeGroupBox, isNodeCenterInsideBounds, NODE_HEIGHT, NODE_WIDTH } from '@/features/system-design/canvas/lib/layout'
@@ -19,7 +18,7 @@ import { GROUP_COLOR_META, MODULE_MAP } from '@/features/system-design/catalog/l
 import { computeOrthogonal2DRoutes } from '@/features/system-design/canvas/lib/routing'
 import type { PacketKind, SimulationReport } from '@/features/system-design/simulation/lib/simulator'
 import { cn } from 'cn'
-import type { DesignEdge, DesignGroup, DesignNode, GroupBounds, ModuleType, Selection, ViewMode } from '@/types/design'
+import type { DesignEdge, DesignGroup, DesignNode, GroupBounds, ModuleType, Selection, ViewMode } from '@/features/system-design/types'
 
 interface ArchitectureCanvasProps {
   viewMode: ViewMode
@@ -206,6 +205,7 @@ export function ArchitectureCanvas({
   isDark,
 }: ArchitectureCanvasProps) {
   const viewportRef = useRef<HTMLDivElement>(null)
+  const connectionSvgRef = useRef<SVGSVGElement>(null)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
   const [panState, setPanState] = useState<PanState | null>(null)
@@ -216,7 +216,6 @@ export function ArchitectureCanvas({
   const [edgeDragState, setEdgeDragState] = useState<EdgeDragState | null>(null)
   const [connectState, setConnectState] = useState<ConnectState | null>(null)
   const [hoverTargetId, setHoverTargetId] = useState<string | null>(null)
-  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null)
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null)
   const [connectMode, setConnectMode] = useState(false)
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null)
@@ -230,6 +229,16 @@ export function ArchitectureCanvas({
   const [snapToGrid, setSnapToGrid] = useState(true)
   const [isDragOver, setIsDragOver] = useState(false)
   const hasCenteredInitialRef = useRef(false)
+
+  useLayoutEffect(() => {
+    const svg = connectionSvgRef.current
+    if (!svg) return
+    if (isPlaying) {
+      svg.unpauseAnimations()
+    } else {
+      svg.pauseAnimations()
+    }
+  }, [isPlaying])
 
   const nodeById = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes])
 
@@ -1000,6 +1009,7 @@ export function ArchitectureCanvas({
             )
           })()}
           <svg
+            ref={connectionSvgRef}
             width={1}
             height={1}
             className="pointer-events-none absolute top-0 left-0 overflow-visible"
@@ -1072,7 +1082,12 @@ export function ArchitectureCanvas({
               const isSelected = selection?.kind === 'edge' && selection.id === edge.id
               const isHovered = hoveredEdgeId === edge.id
               const isFlowActive = activeEdgeSet.has(edge.id)
-              const packetKind = simulation.edgePacketKinds[edge.id] ?? 'request'
+              const isResponseFlow = currentStep?.responseEdgeIds?.includes(edge.id) ?? false
+              const isResponseReverse =
+                currentStep?.responseReverseEdgeIds?.includes(edge.id) ?? false
+              const packetKind = isResponseFlow
+                ? 'response'
+                : currentStep?.packetKind ?? simulation.edgePacketKinds[edge.id] ?? 'request'
               const travelSec = simulation.edgeTravelDurationSec[edge.id] ?? 1.25
 
               const strokeColor = isSelected
@@ -1138,6 +1153,17 @@ export function ArchitectureCanvas({
                     strokeWidth={isSelected || isHovered || isFlowActive ? 2.4 : 1.8}
                     strokeLinecap="round"
                     strokeLinejoin="round"
+                    markerStart={
+                      edge.bidirectional
+                        ? isSelected
+                          ? 'url(#arrow-2d-selected)'
+                          : isHovered
+                            ? 'url(#arrow-2d-hover)'
+                            : isFlowActive
+                              ? 'url(#arrow-2d-active)'
+                              : 'url(#arrow-2d-default)'
+                        : undefined
+                    }
                     markerEnd={
                       isSelected
                         ? 'url(#arrow-2d-selected)'
@@ -1162,9 +1188,12 @@ export function ArchitectureCanvas({
                     <g className="pointer-events-none">
                       {renderPacketGlyph(packetKind)}
                       <animateMotion
-                        dur={`${Number((isPlaying ? travelSec : travelSec * 1.45).toFixed(2))}s`}
+                        dur={`${Number(travelSec.toFixed(2))}s`}
                         repeatCount="indefinite"
                         path={route.d}
+                        keyPoints={isResponseReverse ? '1;0' : undefined}
+                        keyTimes={isResponseReverse ? '0;1' : undefined}
+                        calcMode={isResponseReverse ? 'linear' : undefined}
                       />
                     </g>
                   )}
@@ -1348,8 +1377,6 @@ export function ArchitectureCanvas({
               <div
                 key={node.id}
                 data-node-id={node.id}
-                onMouseEnter={() => setHoveredNodeId(node.id)}
-                onMouseLeave={() => setHoveredNodeId((prev) => (prev === node.id ? null : prev))}
                 onClick={(e) => e.stopPropagation()}
                 onContextMenu={(e) => {
                   e.preventDefault()
@@ -1481,23 +1508,16 @@ export function ArchitectureCanvas({
         )}
       </div>
 
-      {/* Hover Info Card for board nodes */}
-      {hoveredNodeId && !dragState && !connectState && !panState && nodeById.get(hoveredNodeId) && (
-        <div className="pointer-events-none absolute bottom-16 left-3 z-30 w-72">
-          <ModuleInfoCard
-            type={nodeById.get(hoveredNodeId)!.type}
-            node={nodeById.get(hoveredNodeId)!}
-            healthNote={simulation.nodeTelemetry[hoveredNodeId]}
-            hint="Click to inspect · Press H for full guide"
-          />
-        </div>
-      )}
-
       {/* Floating Bottom Grid Legend + Step Capsule */}
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-wrap items-end justify-between gap-2">
         <PacketLegend />
 
         <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-card/85 px-3 py-2 shadow-xs backdrop-blur-md">
+          {currentStep?.stage && (
+            <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 font-mono text-[9.5px] font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-300">
+              {currentStep.stage.replaceAll('_', ' ')}
+            </span>
+          )}
           <p className="max-w-[320px] truncate font-mono text-[11px] text-muted-foreground lg:max-w-[440px]">
             {currentStep ? (
               <>

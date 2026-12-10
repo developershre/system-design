@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { ModuleType } from '@/types/design'
+import type { ModuleType } from '@/features/system-design/types'
 
 export type SceneStyleId = 'studio' | 'cyber' | 'blueprint'
 

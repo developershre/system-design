@@ -14,7 +14,7 @@ import {
 import { MODULE_MAP } from '@/features/system-design/catalog/lib/modules'
 import type { NodeTelemetry } from '@/features/system-design/simulation/lib/simulator'
 import { cn } from 'cn'
-import type { DesignNode, ModuleType } from '@/types/design'
+import type { DesignNode, ModuleType } from '@/features/system-design/types'
 
 interface ModuleInfoCardProps {
   type: ModuleType

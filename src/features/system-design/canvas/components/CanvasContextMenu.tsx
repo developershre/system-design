@@ -25,7 +25,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { Separator } from '@/components/ui/separator'
 import { GROUP_COLOR_META, MODULE_MAP } from '@/features/system-design/catalog/lib/modules'
 import { cn } from 'cn'
-import type { DesignEdge, DesignGroup, DesignNode, ModuleType, Selection } from '@/types/design'
+import type { DesignEdge, DesignGroup, DesignNode, ModuleType, Selection } from '@/features/system-design/types'
 
 export type ContextMenuTarget =
   | { kind: 'node'; id: string }
@@ -304,7 +304,8 @@ export function CanvasContextMenu({
         <>
           <div className="mb-1 border-b border-border/70 px-2 py-1.5">
             <div className="truncate text-xs font-semibold text-foreground">
-              {(nodeById.get(edge.from)?.name ?? edge.from)} →{' '}
+              {(nodeById.get(edge.from)?.name ?? edge.from)}{' '}
+              {edge.bidirectional ? '↔' : '→'}{' '}
               {nodeById.get(edge.to)?.name ?? edge.to}
             </div>
             <div className="truncate font-mono text-[10px] text-muted-foreground">
@@ -312,6 +313,15 @@ export function CanvasContextMenu({
             </div>
           </div>
 
+          <MenuRow
+            icon={<ArrowLeftRight className="size-3.5" />}
+            label={edge.bidirectional ? 'Make one-way' : 'Make bidirectional'}
+            onClick={() =>
+              run(() =>
+                onUpdateEdge(edge.id, { bidirectional: !edge.bidirectional }),
+              )
+            }
+          />
           <MenuRow
             icon={<ArrowLeftRight className="size-3.5" />}
             label="Reverse direction"

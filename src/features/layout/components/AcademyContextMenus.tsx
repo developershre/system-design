@@ -26,10 +26,10 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 import { TableRow } from '@/components/ui/table'
-import type { DSProblem } from '@/features/data-structures/types'
+import type { DSProblem } from '@/features/dsa/types'
 import { type StarterPromptIdea } from '@/features/system-design/architect/lib/generator'
 import { DETAIL_LEVEL_META } from '@/features/system-design/catalog/lib/modules'
-import type { DesignDetailLevel } from '@/types/design'
+import type { DesignDetailLevel } from '@/features/system-design/types'
 
 function copyToClipboard(text: string) {
   if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -180,22 +180,40 @@ export function DsaProblemContextMenu({
       <ContextMenuContent className="w-60">
         <ContextMenuGroup>
           <ContextMenuLabel className="truncate">
-            LC #{problem.lcNumber} · {problem.title}
+            {problem.displayCode ?? `LC #${problem.lcNumber}`} · {problem.title}
           </ContextMenuLabel>
-          <ContextMenuItem onClick={() => onOpenLab('starter')}>
-            <Code2 aria-hidden="true" />
-            <span>Practice Starter in Code Lab</span>
-          </ContextMenuItem>
-          <ContextMenuItem onClick={() => onOpenLab('solution')}>
-            <Sparkles aria-hidden="true" />
-            <span>Open Optimal Solution</span>
-          </ContextMenuItem>
-          <ContextMenuCheckboxItem
-            checked={isSolved}
-            onCheckedChange={() => onToggleSolved()}
-          >
-            Mark Solved
-          </ContextMenuCheckboxItem>
+          {!problem.statementAvailable ? (
+            <ContextMenuItem
+              disabled={!problem.externalUrl}
+              onClick={() => {
+                if (problem.externalUrl) {
+                  window.open(problem.externalUrl, '_blank', 'noopener,noreferrer')
+                }
+              }}
+            >
+              <ArrowUpRight aria-hidden="true" />
+              <span>Open official LeetCode problem</span>
+            </ContextMenuItem>
+          ) : (
+            <ContextMenuItem onClick={() => onOpenLab('starter')}>
+              <Code2 aria-hidden="true" />
+              <span>Practice Starter in Code Lab</span>
+            </ContextMenuItem>
+          )}
+          {problem.solutionAvailable && (
+            <ContextMenuItem onClick={() => onOpenLab('solution')}>
+              <Sparkles aria-hidden="true" />
+              <span>Open Optimal Solution</span>
+            </ContextMenuItem>
+          )}
+          {problem.statementAvailable && (
+            <ContextMenuCheckboxItem
+              checked={isSolved}
+              onCheckedChange={() => onToggleSolved()}
+            >
+              Mark Solved
+            </ContextMenuCheckboxItem>
+          )}
         </ContextMenuGroup>
 
         {problem.pairedArchitectureId && onOpenPairedArch && (
@@ -219,7 +237,7 @@ export function DsaProblemContextMenu({
           <ContextMenuItem
             onClick={() =>
               copyToClipboard(
-                `LC #${problem.lcNumber} ${problem.title} (${problem.timeComplexity} / ${problem.spaceComplexity})`,
+                `LC #${problem.lcNumber} ${problem.title} (${problem.topics?.join(", ") || "LeetCode"})`,
               )
             }
           >

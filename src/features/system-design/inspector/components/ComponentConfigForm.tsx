@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Gauge, Layers3, RotateCcw, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { Gauge, Globe2, Layers3, Play, RotateCcw, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,6 +12,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -23,6 +24,7 @@ import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   BACKPRESSURE_POLICY_OPTIONS,
+  CACHE_MODE_OPTIONS,
   CACHE_WRITE_STRATEGY_OPTIONS,
   CONSISTENCY_MODE_OPTIONS,
   DELIVERY_MODE_OPTIONS,
@@ -30,6 +32,7 @@ import {
   EXECUTION_MODE_OPTIONS,
   INDEXING_STRATEGY_OPTIONS,
   QUEUE_BACKING_OPTIONS,
+  RATE_LIMIT_ALGORITHM_OPTIONS,
   REPLICATION_MODE_OPTIONS,
   ROUTING_ALGO_OPTIONS,
   SHARD_KEY_OPTIONS,
@@ -39,30 +42,43 @@ import {
   summarizeNodeConfig,
   type SelectOption,
 } from '@/features/system-design/catalog/lib/componentConfig'
+import { getTypeConfigProfile } from '@/features/system-design/catalog/lib/componentFields'
 import type { NodeTelemetry } from '@/features/system-design/simulation/lib/simulator'
 import type {
   BackpressurePolicy,
   CacheEvictionPolicy,
   CacheWriteStrategy,
+  CacheMode,
   ComponentRuntimeConfig,
   ConsistencyMode,
   DeliveryMode,
   DesignNode,
   ExecutionMode,
+  HttpMethod,
   IndexingStrategy,
   QueueBacking,
   ReplicationMode,
   RoutingAlgorithm,
+  RateLimitAlgorithm,
   ShardKeyStrategy,
   TlsTerminationMode,
-} from '@/types/design'
+} from '@/features/system-design/types'
 
 interface ComponentConfigFormProps {
   node: DesignNode
   trafficRps: number
   telemetry?: NodeTelemetry
   onChangeConfig: (patch: ComponentRuntimeConfig | undefined) => void
+  onSendRequest?: () => void
 }
+
+const HTTP_METHOD_OPTIONS: Array<SelectOption<HttpMethod>> = [
+  { value: 'GET', label: 'GET', hint: 'Read a resource' },
+  { value: 'POST', label: 'POST', hint: 'Create or submit data' },
+  { value: 'PUT', label: 'PUT', hint: 'Replace a resource' },
+  { value: 'PATCH', label: 'PATCH', hint: 'Partially update a resource' },
+  { value: 'DELETE', label: 'DELETE', hint: 'Remove a resource' },
+]
 
 function clampNumeric(raw: string, min: number, max: number, fallback: number): number {
   if (raw.trim() === '') return fallback
@@ -227,6 +243,7 @@ export function ComponentConfigForm({
   trafficRps,
   telemetry,
   onChangeConfig,
+  onSendRequest,
 }: ComponentConfigFormProps) {
   const schema = getConfigSchemaForModule(node.type)
   const snap = computeNodeCapabilities(node, trafficRps)
@@ -261,6 +278,33 @@ export function ComponentConfigForm({
   const hasReplicas =
     cfg.replicationMode === 'primary_read_replica' || cfg.replicationMode === 'sharded_cluster'
   const timeoutTooTight = cfg.timeoutMs < hopLatencyMs * 1.15
+  const isDns = node.type === 'dns' || node.type === 'aws_route53'
+  const isLoadBalancer =
+    node.type === 'load_balancer' || node.type === 'aws_alb' ||
+    node.type === 'kubernetes' || node.type === 'aws_eks' ||
+    node.type === 'service_mesh'
+  const isRateLimiter = node.type === 'rate_limiter'
+  const isFirewall = node.type === 'firewall' || node.type === 'aws_waf'
+
+  // Only the tabs this component type actually supports: passive components
+  // (client, DNS, IaC, VPC) expose just their runtime panel, never scaling.
+  const profile = getTypeConfigProfile(node.type)
+  const tabItems = [
+    ...(profile.capacity
+      ? [{ value: 'latency', label: 'Scale', icon: <Gauge className="size-3" /> }]
+      : []),
+    ...(profile.archetype
+      ? [{ value: 'architecture', label: archTabLabel, icon: <Layers3 className="size-3" /> }]
+      : []),
+    ...(profile.resilience
+      ? [{ value: 'resilience', label: 'SLA', icon: <ShieldCheck className="size-3" /> }]
+      : []),
+    { value: 'runtime', label: 'Runtime', icon: <Globe2 className="size-3" /> },
+  ]
+  const [selectedTab, setSelectedTab] = useState('latency')
+  const activeTab = tabItems.some((tab) => tab.value === selectedTab)
+    ? selectedTab
+    : tabItems[tabItems.length - 1].value
 
   return (
     <Card size="sm" className="border-border/75 bg-card/80 shadow-none">
@@ -290,6 +334,7 @@ export function ComponentConfigForm({
           )}
         </div>
 
+        {profile.capacity && (
         <div className="flex flex-wrap items-center gap-1 pt-0.5">
           {schema.presets.map((preset) => (
             <Button
@@ -304,10 +349,12 @@ export function ComponentConfigForm({
             </Button>
           ))}
         </div>
+        )}
       </CardHeader>
 
       <CardContent className="space-y-4 pt-3">
-        {/* Live capacity, sharding & latency readout */}
+        {/* Live capacity, sharding & latency readout (capacity-bearing components only) */}
+        {profile.capacity && (
         <div className="space-y-1 rounded-md border border-border/60 bg-muted/35 px-2.5 py-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-mono text-[10px] font-semibold text-foreground">
@@ -331,24 +378,25 @@ export function ComponentConfigForm({
             )}
           </div>
         </div>
+        )}
 
-        <Tabs defaultValue="latency" className="w-full">
-          <TabsList className="grid h-7 w-full grid-cols-3">
-            <TabsTrigger value="latency" className="gap-1 text-[10px]">
-              <Gauge className="size-3" />
-              <span>Scale</span>
-            </TabsTrigger>
-            <TabsTrigger value="architecture" className="gap-1 text-[10px]">
-              <Layers3 className="size-3" />
-              <span>{archTabLabel}</span>
-            </TabsTrigger>
-            <TabsTrigger value="resilience" className="gap-1 text-[10px]">
-              <ShieldCheck className="size-3" />
-              <span>SLA</span>
-            </TabsTrigger>
-          </TabsList>
+        <Tabs value={activeTab} onValueChange={setSelectedTab} className="w-full">
+          {tabItems.length > 1 && (
+            <TabsList
+              className="grid h-7 w-full"
+              style={{ gridTemplateColumns: `repeat(${tabItems.length}, minmax(0, 1fr))` }}
+            >
+              {tabItems.map((tab) => (
+                <TabsTrigger key={tab.value} value={tab.value} className="gap-1 text-[10px]">
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          )}
 
           {/* TAB 1: Latency, Network RTT, Memory & Autoscaling */}
+          {profile.capacity && (
           <TabsContent value="latency" className="mt-3 space-y-3">
             <div className="grid grid-cols-2 gap-2.5">
               <NumberField
@@ -422,8 +470,10 @@ export function ComponentConfigForm({
               }
             />
           </TabsContent>
+          )}
 
           {/* TAB 2: Sharding / Queue Partitioning / Cache Policy / Routing / Execution */}
+          {profile.archetype && (
           <TabsContent value="architecture" className="mt-2.5 space-y-2.5">
             {schema.archetype === 'database' && (
               <>
@@ -600,6 +650,13 @@ export function ComponentConfigForm({
 
             {schema.archetype === 'cache' && (
               <>
+                <SelectField<CacheMode>
+                  id={`cfg-cache-mode-${node.id}`}
+                  label="Request Cache Behavior"
+                  value={cfg.cacheMode ?? 'probabilistic'}
+                  options={CACHE_MODE_OPTIONS}
+                  onChange={(cacheMode) => updatePatch({ cacheMode })}
+                />
                 <SelectField<CacheWriteStrategy>
                   id={`cfg-cache-write-${node.id}`}
                   label="Read / Write Sync Strategy"
@@ -638,29 +695,75 @@ export function ComponentConfigForm({
 
             {schema.archetype === 'gateway' && (
               <>
-                <SelectField<RoutingAlgorithm>
-                  id={`cfg-gw-route-${node.id}`}
-                  label="Load Balancing Algorithm"
-                  value={cfg.routingAlgorithm ?? 'round_robin'}
-                  options={ROUTING_ALGO_OPTIONS}
-                  onChange={(routingAlgorithm) => updatePatch({ routingAlgorithm })}
-                />
-                <SelectField<TlsTerminationMode>
-                  id={`cfg-gw-tls-${node.id}`}
-                  label="TLS / Security Termination"
-                  value={cfg.tlsTermination ?? 'edge_tls'}
-                  options={TLS_MODE_OPTIONS}
-                  onChange={(tlsTermination) => updatePatch({ tlsTermination })}
-                />
-                <NumberField
-                  id={`cfg-gw-rate-${node.id}`}
-                  label="Per-Node Rate Limit (req/s)"
-                  value={cfg.rateLimitRps ?? cfg.maxThroughputRps}
-                  min={50}
-                  max={1000000}
-                  step={250}
-                  onCommit={(rateLimitRps) => updatePatch({ rateLimitRps })}
-                />
+                {isLoadBalancer && (
+                  <SelectField<RoutingAlgorithm>
+                    id={`cfg-gw-route-${node.id}`}
+                    label="Backend Selection Algorithm"
+                    value={cfg.routingAlgorithm ?? 'round_robin'}
+                    options={ROUTING_ALGO_OPTIONS}
+                    onChange={(routingAlgorithm) => updatePatch({ routingAlgorithm })}
+                  />
+                )}
+                {!isRateLimiter && (
+                  <SelectField<TlsTerminationMode>
+                    id={`cfg-gw-tls-${node.id}`}
+                    label="TLS / Security Termination"
+                    value={cfg.tlsTermination ?? 'edge_tls'}
+                    options={TLS_MODE_OPTIONS}
+                    onChange={(tlsTermination) => updatePatch({ tlsTermination })}
+                  />
+                )}
+                {(isRateLimiter || node.type === 'api_gateway' || node.type === 'aws_api_gateway') && (
+                  <>
+                    <NumberField
+                      id={`cfg-gw-rate-${node.id}`}
+                      label="Request Limit (req/s)"
+                      value={cfg.rateLimitRps ?? cfg.maxThroughputRps}
+                      min={1}
+                      max={1000000}
+                      step={250}
+                      onCommit={(rateLimitRps) => updatePatch({ rateLimitRps })}
+                    />
+                    {isRateLimiter && (
+                      <>
+                        <SelectField<RateLimitAlgorithm>
+                          id={`cfg-rate-algorithm-${node.id}`}
+                          label="Quota Algorithm"
+                          value={cfg.rateLimitAlgorithm ?? 'token_bucket'}
+                          options={RATE_LIMIT_ALGORITHM_OPTIONS}
+                          onChange={(rateLimitAlgorithm) => updatePatch({ rateLimitAlgorithm })}
+                        />
+                        <NumberField
+                          id={`cfg-rate-burst-${node.id}`}
+                          label="Burst Allowance (requests)"
+                          value={cfg.rateLimitBurst ?? 100}
+                          min={0}
+                          max={1000000}
+                          step={10}
+                          onCommit={(rateLimitBurst) => updatePatch({ rateLimitBurst })}
+                        />
+                      </>
+                    )}
+                  </>
+                )}
+                {isFirewall && (
+                  <div className="space-y-1">
+                    <Label htmlFor={`cfg-blocked-paths-${node.id}`} className="text-[11px]">
+                      Denied URL paths
+                    </Label>
+                    <Textarea
+                      id={`cfg-blocked-paths-${node.id}`}
+                      value={cfg.blockedPaths ?? ''}
+                      onChange={(event) => updatePatch({ blockedPaths: event.target.value })}
+                      placeholder={'/admin\n/private'}
+                      rows={3}
+                      className="resize-y font-mono text-xs"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      One path or path prefix per line; matching requests receive HTTP 403.
+                    </p>
+                  </div>
+                )}
                 <ToggleRow
                   id={`cfg-gw-gzip-${node.id}`}
                   label="Payload Compression (Brotli / Gzip)"
@@ -710,8 +813,10 @@ export function ComponentConfigForm({
               </>
             )}
           </TabsContent>
+          )}
 
           {/* TAB 3: SLA, Timeouts, Retries, Circuit Breaker & DLQ */}
+          {profile.resilience && (
           <TabsContent value="resilience" className="mt-2.5 space-y-2.5">
             <div className="grid grid-cols-2 gap-2">
               <NumberField
@@ -766,6 +871,176 @@ export function ComponentConfigForm({
                 </span>
               )}
             </div>
+          </TabsContent>
+          )}
+
+          <TabsContent value="runtime" className="mt-3 space-y-4">
+            <ToggleRow
+              id={`cfg-enabled-${node.id}`}
+              label="Component is online"
+              hint={
+                cfg.enabled
+                  ? 'Requests can enter and pass through this component.'
+                  : 'Offline components reject the request and stop downstream processing.'
+              }
+              checked={cfg.enabled ?? true}
+              onCheckedChange={(enabled) => updatePatch({ enabled })}
+            />
+
+            {node.type === 'client' && (
+              <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-3">
+                <div className="text-[11px] font-semibold text-foreground">
+                  Outbound HTTP request
+                </div>
+                <SelectField<HttpMethod>
+                  id={`cfg-http-method-${node.id}`}
+                  label="Method"
+                  value={cfg.httpMethod ?? 'GET'}
+                  options={HTTP_METHOD_OPTIONS}
+                  onChange={(httpMethod) => updatePatch({ httpMethod })}
+                />
+                <div className="space-y-1">
+                  <Label htmlFor={`cfg-request-url-${node.id}`} className="text-[11px]">
+                    Request URL
+                  </Label>
+                  <Input
+                    id={`cfg-request-url-${node.id}`}
+                    value={cfg.requestUrl ?? ''}
+                    onChange={(event) =>
+                      updatePatch({ requestUrl: event.target.value })
+                    }
+                    placeholder="http://api.local/users"
+                    className="h-8 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`cfg-client-ip-${node.id}`} className="text-[11px]">
+                    Client source IP
+                  </Label>
+                  <Input
+                    id={`cfg-client-ip-${node.id}`}
+                    value={cfg.clientIpAddress ?? '203.0.113.10'}
+                    onChange={(event) =>
+                      updatePatch({ clientIpAddress: event.target.value })
+                    }
+                    placeholder="203.0.113.10"
+                    className="h-8 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`cfg-request-body-${node.id}`} className="text-[11px]">
+                    Request body
+                  </Label>
+                  <Textarea
+                    id={`cfg-request-body-${node.id}`}
+                    value={cfg.requestBody ?? ''}
+                    onChange={(event) =>
+                      updatePatch({ requestBody: event.target.value })
+                    }
+                    placeholder='{"name":"Ada"}'
+                    rows={3}
+                    className="resize-y font-mono text-xs"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!cfg.enabled}
+                  onClick={onSendRequest}
+                  className="w-full gap-2"
+                >
+                  <Play className="size-3.5" />
+                  Send HTTP Request
+                </Button>
+                <p className="text-[10px] leading-relaxed text-muted-foreground">
+                  Runs the configured request through connected components. No external
+                  network request is made.
+                </p>
+              </div>
+            )}
+
+            {isDns && (
+              <div className="space-y-2 rounded-lg border border-border/70 bg-muted/20 p-3">
+                <div className="text-[11px] font-semibold text-foreground">
+                  DNS A records
+                </div>
+                <p className="text-[10px] leading-relaxed text-muted-foreground">
+                  Register one host per line as <code>hostname=IPv4</code>.
+                </p>
+                <Textarea
+                  aria-label="DNS records"
+                  value={cfg.dnsRecords ?? ''}
+                  onChange={(event) =>
+                    updatePatch({ dnsRecords: event.target.value })
+                  }
+                  placeholder={'api.local=10.0.0.10\nstatic.local=10.0.0.20'}
+                  rows={4}
+                  className="resize-y font-mono text-xs"
+                />
+              </div>
+            )}
+
+            {profile.runtimePanel === 'endpoint' && (
+              <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-3">
+                <div className="text-[11px] font-semibold text-foreground">
+                  Server endpoint and response
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <Label htmlFor={`cfg-ip-${node.id}`} className="text-[11px]">
+                      Private IP
+                    </Label>
+                    <Input
+                      id={`cfg-ip-${node.id}`}
+                      value={cfg.ipAddress ?? ''}
+                      onChange={(event) =>
+                        updatePatch({ ipAddress: event.target.value })
+                      }
+                      placeholder="10.0.0.10"
+                      className="h-8 font-mono text-xs"
+                    />
+                  </div>
+                  <NumberField
+                    id={`cfg-routing-weight-${node.id}`}
+                    label="Load-balancer target weight"
+                    value={cfg.routingWeight ?? 1}
+                    min={1}
+                    max={100}
+                    onCommit={(routingWeight) => updatePatch({ routingWeight })}
+                  />
+                  <NumberField
+                    id={`cfg-port-${node.id}`}
+                    label="Listen port"
+                    value={cfg.listenPort ?? 3000}
+                    min={1}
+                    max={65535}
+                    onCommit={(listenPort) => updatePatch({ listenPort })}
+                  />
+                </div>
+                <NumberField
+                  id={`cfg-response-status-${node.id}`}
+                  label="HTTP response status"
+                  value={cfg.responseStatus ?? 200}
+                  min={100}
+                  max={599}
+                  onCommit={(responseStatus) => updatePatch({ responseStatus })}
+                />
+                <div className="space-y-1">
+                  <Label htmlFor={`cfg-response-body-${node.id}`} className="text-[11px]">
+                    Response body
+                  </Label>
+                  <Textarea
+                    id={`cfg-response-body-${node.id}`}
+                    value={cfg.responseBody ?? '{"ok":true}'}
+                    onChange={(event) =>
+                      updatePatch({ responseBody: event.target.value })
+                    }
+                    rows={3}
+                    className="resize-y font-mono text-xs"
+                  />
+                </div>
+              </div>
+            )}
           </TabsContent>
         </Tabs>
       </CardContent>

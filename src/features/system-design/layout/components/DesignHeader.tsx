@@ -20,7 +20,7 @@ import { useSidebar } from '@/components/ui/sidebar'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { SidebarTabId } from '@/features/system-design/layout/components/WorkspaceSidebar'
-import type { ViewMode } from '@/types/design'
+import type { ViewMode } from '@/features/system-design/types'
 
 interface DesignHeaderProps {
   onGoHome: () => void

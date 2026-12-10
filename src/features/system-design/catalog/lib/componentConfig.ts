@@ -10,11 +10,13 @@ import type {
   IndexingStrategy,
   ModuleType,
   QueueBacking,
+  RateLimitAlgorithm,
   ReplicationMode,
   RoutingAlgorithm,
+  CacheMode,
   ShardKeyStrategy,
   TlsTerminationMode,
-} from '@/types/design'
+} from '../../types.js'
 
 export type ComponentConfigArchetype =
   | 'queue'
@@ -124,6 +126,18 @@ export const ROUTING_ALGO_OPTIONS: Array<SelectOption<RoutingAlgorithm>> = [
   { value: 'weighted', label: 'Weighted Canary', hint: 'Splits percentage traffic across release rings' },
 ]
 
+export const RATE_LIMIT_ALGORITHM_OPTIONS: Array<SelectOption<RateLimitAlgorithm>> = [
+  { value: 'token_bucket', label: 'Token Bucket', hint: 'Allows a configurable burst, then refills at the steady rate' },
+  { value: 'sliding_window', label: 'Sliding Window', hint: 'Enforces the quota over the most recent rolling interval' },
+  { value: 'fixed_window', label: 'Fixed Window', hint: 'Resets the request quota at fixed interval boundaries' },
+]
+
+export const CACHE_MODE_OPTIONS: Array<SelectOption<CacheMode>> = [
+  { value: 'probabilistic', label: 'Use target hit rate', hint: 'Deterministically samples a hit or miss from the configured hit rate' },
+  { value: 'always_hit', label: 'Always hit', hint: 'Return cached content without contacting downstream storage' },
+  { value: 'always_miss', label: 'Always miss', hint: 'Pass every request to the configured origin' },
+]
+
 export const TLS_MODE_OPTIONS: Array<SelectOption<TlsTerminationMode>> = [
   { value: 'edge_tls', label: 'Edge TLS 1.3 Termination', hint: 'Offloads TLS handshake & session resumption (+2ms)' },
   { value: 'passthrough_mtls', label: 'Strict mTLS Zero-Trust', hint: 'End-to-end mutual certificate verification (+6ms)' },
@@ -169,6 +183,32 @@ export const CONSISTENCY_MODE_OPTIONS: Array<SelectOption<ConsistencyMode>> = [
   { value: 'read_committed', label: 'Read Committed', hint: 'Standard OLTP isolation with minimal lock overhead' },
   { value: 'eventual', label: 'Eventual Consistency', hint: 'Fast local reads (-25% read ms), tolerates replica lag' },
 ]
+
+/**
+ * Components that only route, inspect, resolve, or deliver requests: they hold
+ * no CPU, RAM, or server fleet of their own. Their config exposes request
+ * capacity and latency but never memory, instance counts, or autoscaling.
+ */
+export const REQUEST_PATH_ONLY_TYPES: ReadonlySet<ModuleType> = new Set<ModuleType>([
+  'client',
+  'dns',
+  'aws_route53',
+  'aws_vpc',
+  'cdn',
+  'aws_cloudfront',
+  'firewall',
+  'aws_waf',
+  'rate_limiter',
+  'reverse_proxy',
+  'nginx_ingress',
+  'load_balancer',
+  'aws_alb',
+  'api_gateway',
+  'aws_api_gateway',
+  'service_mesh',
+  'circuit_breaker',
+  'grpc_gateway',
+])
 
 export function getComponentArchetype(type: ModuleType): ComponentConfigArchetype {
   switch (type) {
@@ -378,6 +418,7 @@ export function getConfigSchemaForModule(type: ModuleType): ComponentConfigSchem
           cacheWriteStrategy: 'cache_aside',
           cacheTtlSec: 300,
           cacheHitTargetPct: 82,
+          cacheMode: 'probabilistic',
           connectionPoolSize: 400,
           timeoutMs: 250,
           retryCount: 1,
@@ -517,18 +558,56 @@ export function getConfigSchemaForModule(type: ModuleType): ComponentConfigSchem
       }
     }
 
-    case 'gateway':
+    case 'gateway': {
+      const isLoadBalancer =
+        type === 'load_balancer' || type === 'aws_alb' || type === 'kubernetes' ||
+        type === 'aws_eks' || type === 'service_mesh'
+      const isRateLimiter = type === 'rate_limiter'
+      const isFirewall = type === 'firewall' || type === 'aws_waf'
+      const isCdn = type === 'cdn' || type === 'aws_cloudfront'
+      const isClient = type === 'client'
+      const isDns = type === 'dns' || type === 'aws_route53'
+      const isVpc = type === 'aws_vpc'
       return {
         archetype: 'gateway',
-        title: 'Routing, TLS, Rate Limit & Circuit Breaker',
-        subtitle:
-          'Fine-tune edge RTT, routing distribution, compression, TLS overhead, and circuit breaker protection.',
-        memoryLabel: 'Routing Table RAM (MB)',
+        title: isClient
+          ? 'Client Request Behavior'
+          : isDns
+            ? 'DNS Resolution & Records'
+            : isVpc
+              ? 'Network Boundary'
+              : isLoadBalancer
+                ? 'Backend Routing & Health'
+                : isRateLimiter
+                  ? 'Request Quota & Burst Policy'
+                  : isFirewall
+                    ? 'Traffic Inspection & Filtering'
+                    : isCdn
+                      ? 'Edge Cache & Delivery'
+                      : 'API Routing, TLS & Resilience',
+        subtitle: isClient
+          ? 'Configure the concrete outbound request this client sends into the architecture. Scaling, resilience, and routing settings do not apply to the requester.'
+          : isDns
+            ? 'Register the hostnames this architecture resolves before traffic reaches the edge. Capacity and routing settings do not apply to name lookups.'
+            : isVpc
+              ? 'Network boundary that groups and gates connected components; it does not process requests itself.'
+              : isLoadBalancer
+                ? 'Choose how each request is assigned to one healthy connected backend. Backend target weights are configured on the backend.'
+                : isRateLimiter
+                  ? 'Set the steady request quota, burst allowance, and window algorithm. Requests over quota receive HTTP 429.'
+                  : isFirewall
+                    ? 'Configure inspection capacity and optional URL paths to deny before traffic reaches application services.'
+                    : isCdn
+                      ? 'Tune edge delivery capacity and request latency for cacheable content.'
+                      : 'Fine-tune proxy latency, request limits, compression, TLS overhead, and circuit-breaker protection.',
+        memoryLabel: isLoadBalancer ? 'Routing Table RAM (MB)' : isFirewall ? 'Inspection RAM (MB)' : isCdn ? 'Edge Cache RAM (MB)' : 'Gateway RAM (MB)',
         delayLabel:
-          type === 'cdn' || type === 'aws_cloudfront'
+          isCdn
             ? 'Edge POP Delay (ms)'
             : 'Proxy / Inspection (ms)',
-        throughputLabel: 'Capacity / Node (req/s)',
+        throughputLabel: REQUEST_PATH_ONLY_TYPES.has(type)
+          ? 'Request Capacity (req/s)'
+          : 'Capacity / Node (req/s)',
         instancesLabel: 'Edge / Gateway Nodes',
         defaults: {
           memoryMb: 1024,
@@ -538,6 +617,9 @@ export function getConfigSchemaForModule(type: ModuleType): ComponentConfigSchem
           instances: 2,
           routingAlgorithm: 'least_connections',
           rateLimitRps: type === 'api_gateway' || type === 'firewall' ? 25000 : 120000,
+          rateLimitAlgorithm: 'token_bucket',
+          rateLimitBurst: type === 'rate_limiter' ? 100 : 25000,
+          blockedPaths: '',
           tlsTermination: 'edge_tls',
           compressionEnabled: true,
           timeoutMs: 3000,
@@ -594,13 +676,23 @@ export function getConfigSchemaForModule(type: ModuleType): ComponentConfigSchem
           },
         ],
       }
+    }
 
-    case 'automation':
+    case 'automation': {
+      const isIac = type === 'terraform'
+      const isCiCd = type === 'cicd'
       return {
         archetype: 'automation',
-        title: 'Workflow Execution, Retries & Pacing',
-        subtitle:
-          'Configure step concurrency, memory footprint, dead-letter safety, and execution delay.',
+        title: isIac
+          ? 'Infrastructure Provisioning'
+          : isCiCd
+            ? 'Build & Deploy Pipeline'
+            : 'Workflow Execution, Retries & Pacing',
+        subtitle: isIac
+          ? 'Provisions the surrounding infrastructure; it runs outside the live request path.'
+          : isCiCd
+            ? 'Builds, tests, and releases the application; it runs outside the live request path.'
+            : 'Configure step concurrency, memory footprint, dead-letter safety, and execution delay.',
         memoryLabel: 'Runner RAM (MB)',
         delayLabel: 'Step Latency (ms)',
         throughputLabel: 'Jobs / Runner (req/s)',
@@ -663,6 +755,7 @@ export function getConfigSchemaForModule(type: ModuleType): ComponentConfigSchem
           },
         ],
       }
+    }
 
     case 'compute':
     default: {
@@ -752,8 +845,33 @@ export function getConfigSchemaForModule(type: ModuleType): ComponentConfigSchem
 
 export function resolveNodeConfig(node: DesignNode): ComponentConfigSchema['defaults'] {
   const schema = getConfigSchemaForModule(node.type)
+  const runtimeDefaults: ComponentRuntimeConfig = {
+    enabled: true,
+    routingWeight: 1,
+    ...(node.type === 'client'
+      ? {
+          httpMethod: 'GET',
+          requestUrl: 'http://api.local/health',
+          requestBody: '',
+          clientIpAddress: '203.0.113.10',
+          requestSequence: 0,
+        }
+      : {}),
+    ...(node.type === 'dns' || node.type === 'aws_route53'
+      ? { dnsRecords: 'api.local=10.0.0.10' }
+      : {}),
+    ...(node.type === 'service'
+      ? {
+          ipAddress: '10.0.0.10',
+          listenPort: 3000,
+          responseStatus: 200,
+          responseBody: '{"ok":true,"service":"api"}',
+        }
+      : {}),
+  }
   return {
     ...schema.defaults,
+    ...runtimeDefaults,
     ...(node.config ?? {}),
   }
 }
@@ -955,7 +1073,13 @@ export function summarizeNodeConfig(node: DesignNode): string {
           : cfg.cacheWriteStrategy === 'read_through'
             ? 'Read-Through'
             : 'Cache-Aside'
-    return `${strat} · ${memLabel} · ${cfg.cacheHitTargetPct ?? 82}% hit`
+    const cacheMode =
+      cfg.cacheMode === 'always_hit'
+        ? 'Forced Hit'
+        : cfg.cacheMode === 'always_miss'
+          ? 'Forced Miss'
+          : `${cfg.cacheHitTargetPct ?? 82}% target`
+    return `${strat} · ${memLabel} · ${cacheMode}`
   }
   if (schema.archetype === 'database') {
     const rep =
@@ -967,6 +1091,26 @@ export function summarizeNodeConfig(node: DesignNode): string {
             ? 'Multi-AZ'
             : 'Single Node'
     return `${rep} · ${memLabel} · ${cfg.processingDelayMs}ms`
+  }
+  if (schema.archetype === 'gateway') {
+    if (node.type === 'rate_limiter') {
+      return `${(cfg.rateLimitRps ?? 0).toLocaleString()} req/s + ${cfg.rateLimitBurst ?? 0} burst · ${cfg.rateLimitAlgorithm ?? 'token_bucket'}`
+    }
+    if (node.type === 'firewall' || node.type === 'aws_waf') {
+      const deniedPathCount = (cfg.blockedPaths ?? '').split(/\r?\n/).filter((path) => path.trim()).length
+      return `${deniedPathCount} denied path${deniedPathCount === 1 ? '' : 's'} · ${cfg.maxThroughputRps.toLocaleString()} rps`
+    }
+    if (['load_balancer', 'aws_alb', 'service_mesh'].includes(node.type)) {
+      return `${cfg.routingAlgorithm ?? 'round_robin'} · ${cfg.maxThroughputRps.toLocaleString()} rps`
+    }
+    if (['kubernetes', 'aws_eks'].includes(node.type)) {
+      return `${cfg.routingAlgorithm ?? 'round_robin'} · ${cfg.instances} nodes · ${cfg.maxThroughputRps.toLocaleString()} rps/node`
+    }
+  }
+  // Request-handling components (DNS, gateways, proxies, CDN...) size their
+  // capacity in req/s only — they have no server fleet or memory to report.
+  if (REQUEST_PATH_ONLY_TYPES.has(node.type)) {
+    return `${cfg.maxThroughputRps.toLocaleString()} rps · ${cfg.processingDelayMs + cfg.networkLatencyMs}ms`
   }
   const scaleTag = cfg.autoscalingEnabled ? `${cfg.instances}..${cfg.maxInstances}×` : `${cfg.instances}×`
   return `${scaleTag} ${memLabel} · ${cfg.processingDelayMs + cfg.networkLatencyMs}ms`

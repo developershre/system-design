@@ -21,7 +21,7 @@ export default async function handler(req: Request): Promise<Response> {
     })
   }
 
-  let body: { description?: unknown; detailLevel?: unknown }
+  let body: { description?: unknown; detailLevel?: unknown; trafficRps?: unknown }
   try {
     const rawText = await req.text()
     if (rawText.length > MAX_REQUEST_BYTES) {
@@ -33,6 +33,7 @@ export default async function handler(req: Request): Promise<Response> {
     body = (rawText ? JSON.parse(rawText) : {}) as {
       description?: unknown
       detailLevel?: unknown
+      trafficRps?: unknown
     }
   } catch {
     return new Response(JSON.stringify({ error: 'Invalid JSON request body.' }), {
@@ -41,10 +42,18 @@ export default async function handler(req: Request): Promise<Response> {
     })
   }
 
-  const result = await generateArchitecturePayload(body, process.env)
+  const clientKey =
+    req.headers.get('x-nf-client-connection-ip') ??
+    req.headers.get('cf-connecting-ip') ??
+    'anonymous'
+  const result = await generateArchitecturePayload(body, process.env, clientKey)
+  const headers: Record<string, string> = { ...SECURITY_HEADERS }
+  if (result.retryAfterSeconds !== undefined) {
+    headers['Retry-After'] = String(result.retryAfterSeconds)
+  }
   return new Response(JSON.stringify(result.body), {
     status: result.status,
-    headers: SECURITY_HEADERS,
+    headers,
   })
 }
 

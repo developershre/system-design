@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {
   Activity,
   AlertTriangle,
-  Box,
+  Box, 
   Database,
   Layers,
   Minus,
@@ -13,7 +13,6 @@ import {
   Zap,
 } from 'lucide-react'
 import { CanvasFloatingToolbar } from '@/features/system-design/canvas/components/CanvasFloatingToolbar'
-import { ModuleInfoCard } from '@/features/system-design/catalog/components/ModuleInfoCard'
 import type { ContextMenuState } from '@/features/system-design/canvas/components/CanvasContextMenu'
 import { ModuleSvgIcon } from '@/features/system-design/catalog/components/ModuleSvgIcon'
 import { PacketLegend } from '@/features/system-design/canvas/components/PacketLegend'
@@ -39,7 +38,7 @@ import {
 } from '@/features/system-design/canvas/lib/models3d'
 import type { PacketKind, SimulationReport } from '@/features/system-design/simulation/lib/simulator'
 import { cn } from 'cn'
-import type { DesignEdge, DesignGroup, DesignNode, GroupBounds, ModuleType, Selection, ViewMode } from '@/types/design'
+import type { DesignEdge, DesignGroup, DesignNode, GroupBounds, ModuleType, Selection, ViewMode } from '@/features/system-design/types'
 
 interface Canvas3DProps {
   viewMode: ViewMode
@@ -132,6 +131,7 @@ export function Canvas3D({
   onOpenContextMenu,
 }: Canvas3DProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const isPlayingRef = useRef(isPlaying)
   const [connectMode, setConnectMode] = useState(false)
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null)
   const [prevConnectNonce, setPrevConnectNonce] = useState<number | null>(null)
@@ -141,10 +141,13 @@ export function Canvas3D({
     setConnectMode(true)
     setConnectSourceId(connectRequest.nodeId)
   }
-  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null)
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null)
   const [snapToGrid, setSnapToGrid] = useState(true)
   const [isDragOver, setIsDragOver] = useState(false)
+
+  useLayoutEffect(() => {
+    isPlayingRef.current = isPlaying
+  }, [isPlaying])
 
   // Imperative Three.js refs
   const sceneRef = useRef<THREE.Scene | null>(null)
@@ -175,6 +178,7 @@ export function Canvas3D({
         isActive: boolean
         packetKind: PacketKind
         travelDurationSec: number
+        responseReverse: boolean
       }
     >
   >(new Map())
@@ -189,6 +193,14 @@ export function Canvas3D({
 
   const activeEdgeSet = useMemo(
     () => new Set(currentStep?.edgeIds ?? []),
+    [currentStep],
+  )
+  const responseEdgeSet = useMemo(
+    () => new Set(currentStep?.responseEdgeIds ?? []),
+    [currentStep],
+  )
+  const responseReverseEdgeSet = useMemo(
+    () => new Set(currentStep?.responseReverseEdgeIds ?? []),
     [currentStep],
   )
   const activeNodeSet = useMemo(
@@ -214,7 +226,6 @@ export function Canvas3D({
     onCreateGroupFromArea,
     onOpenContextMenu,
     setConnectSourceId,
-    setHoveredNodeId,
     setHoveredEdgeId,
   })
 
@@ -235,7 +246,6 @@ export function Canvas3D({
       onCreateGroupFromArea,
       onOpenContextMenu,
       setConnectSourceId,
-      setHoveredNodeId,
       setHoveredEdgeId,
     }
     if (controlsRef.current) {
@@ -692,9 +702,6 @@ export function Canvas3D({
         }
       }
 
-      const nodeHits = raycaster.intersectObjects(nodeRoot.children, true)
-        const hitNodeId = (nodeHits[0]?.object.userData?.nodeId as string | undefined) ?? null
-        latestRef.current.setHoveredNodeId(hitNodeId)
         const edgeHits = raycaster.intersectObjects(edgeRoot.children, true)
         const hoveredId = (edgeHits[0]?.object.userData?.edgeId as string | undefined) ?? null
         latestRef.current.setHoveredEdgeId(hoveredId)
@@ -875,7 +882,8 @@ export function Canvas3D({
 
     let rafId = 0
     const tmpVec = new THREE.Vector3()
-    const clock = new THREE.Clock()
+    let packetElapsedSec = 0
+    let lastPacketFrameTime = performance.now()
 
     const packetPool: THREE.Mesh[] = []
     const packetGeo = new THREE.SphereGeometry(0.085, 12, 12)
@@ -886,7 +894,11 @@ export function Canvas3D({
 
       const w = container.clientWidth
       const h = container.clientHeight
-      const elapsed = clock.getElapsedTime()
+      const frameTime = performance.now()
+      if (isPlayingRef.current) {
+        packetElapsedSec += Math.max(0, frameTime - lastPacketFrameTime) / 1000
+      }
+      lastPacketFrameTime = frameTime
 
       const occupied: LabelRect[] = []
       const pendingWrites: Array<{
@@ -1020,6 +1032,7 @@ export function Canvas3D({
           isActive: boolean
           packetKind: PacketKind
           travelDurationSec: number
+          responseReverse: boolean
         }
         midSx: number
         midSy: number
@@ -1098,8 +1111,8 @@ export function Canvas3D({
             ;(pkt.material as THREE.MeshBasicMaterial).color.setHex(PACKET_HEX[info.packetKind])
           }
           const speed = 1 / Math.max(0.45, info.travelDurationSec)
-          const t = (elapsed * speed) % 1
-          pkt.position.copy(info.curve.getPointAt(t))
+          const t = (packetElapsedSec * speed) % 1
+          pkt.position.copy(info.curve.getPointAt(info.responseReverse ? 1 - t : t))
           pkt.visible = true
           packetIdx += 1
         }
@@ -1454,6 +1467,9 @@ export function Canvas3D({
       isFlowActive: boolean,
       packetKind: PacketKind,
       travelDurationSec: number,
+      isBidirectional: boolean,
+      isResponseFlow: boolean,
+      isResponseReverse: boolean,
     ) => {
       const curve = buildCrispCurve(waypoints)
       if (curve.curves.length === 0) return
@@ -1509,11 +1525,23 @@ export function Canvas3D({
       cone.userData = { edgeId: edge.id }
       edgeRoot.add(cone)
 
+      if (isBidirectional) {
+        const reverseCone = new THREE.Mesh(coneGeo, coneMat)
+        reverseCone.position.copy(start).addScaledVector(tangent, coneLen * 0.35)
+        reverseCone.quaternion.setFromUnitVectors(
+          new THREE.Vector3(0, 1, 0),
+          tangent.clone().negate(),
+        )
+        reverseCone.userData = { edgeId: edge.id }
+        edgeRoot.add(reverseCone)
+      }
+
       edgeCurvesRef.current.set(edge.id, {
         curve,
         isActive: isFlowActive,
-        packetKind,
+        packetKind: isResponseFlow ? 'response' : packetKind,
         travelDurationSec,
+        responseReverse: isResponseReverse,
       })
     }
 
@@ -1560,9 +1588,22 @@ export function Canvas3D({
       const isSelected = selection?.kind === 'edge' && selection.id === edge.id
       const isHovered = hoveredEdgeId === edge.id
       const isFlowActive = activeEdgeSet.has(edge.id)
-      const packetKind = simulation.edgePacketKinds[edge.id] ?? 'request'
+      const packetKind = responseEdgeSet.has(edge.id)
+        ? 'response'
+        : currentStep?.packetKind ?? simulation.edgePacketKinds[edge.id] ?? 'request'
       const travelSec = simulation.edgeTravelDurationSec[edge.id] ?? 1.25
-      renderTube(edge, pts, isSelected, isHovered, isFlowActive, packetKind, travelSec)
+      renderTube(
+        edge,
+        pts,
+        isSelected,
+        isHovered,
+        isFlowActive,
+        packetKind,
+        travelSec,
+        Boolean(edge.bidirectional),
+        responseEdgeSet.has(edge.id),
+        responseReverseEdgeSet.has(edge.id),
+      )
 
       if (isSelected || isHovered) {
         const wpMarker = new THREE.Mesh(
@@ -1622,9 +1663,22 @@ export function Canvas3D({
             const isSelected = selection?.kind === 'edge' && selection.id === item.edge.id
             const isHovered = hoveredEdgeId === item.edge.id
             const isFlowActive = activeEdgeSet.has(item.edge.id)
-            const packetKind = simulation.edgePacketKinds[item.edge.id] ?? 'request'
+            const packetKind = responseEdgeSet.has(item.edge.id)
+              ? 'response'
+              : currentStep?.packetKind ?? simulation.edgePacketKinds[item.edge.id] ?? 'request'
             const travelSec = simulation.edgeTravelDurationSec[item.edge.id] ?? 1.25
-            renderTube(item.edge, pts, isSelected, isHovered, isFlowActive, packetKind, travelSec)
+            renderTube(
+              item.edge,
+              pts,
+              isSelected,
+              isHovered,
+              isFlowActive,
+              packetKind,
+              travelSec,
+              Boolean(item.edge.bidirectional),
+              responseEdgeSet.has(item.edge.id),
+              responseReverseEdgeSet.has(item.edge.id),
+            )
           }
           continue
         }
@@ -1672,9 +1726,22 @@ export function Canvas3D({
         const isSelected = selection?.kind === 'edge' && selection.id === item.edge.id
         const isHovered = hoveredEdgeId === item.edge.id
         const isFlowActive = activeEdgeSet.has(item.edge.id)
-        const packetKind = simulation.edgePacketKinds[item.edge.id] ?? 'request'
+        const packetKind = responseEdgeSet.has(item.edge.id)
+          ? 'response'
+          : currentStep?.packetKind ?? simulation.edgePacketKinds[item.edge.id] ?? 'request'
         const travelSec = simulation.edgeTravelDurationSec[item.edge.id] ?? 1.25
-        renderTube(item.edge, pts, isSelected, isHovered, isFlowActive, packetKind, travelSec)
+        renderTube(
+          item.edge,
+          pts,
+          isSelected,
+          isHovered,
+          isFlowActive,
+          packetKind,
+          travelSec,
+          Boolean(item.edge.bidirectional),
+          responseEdgeSet.has(item.edge.id),
+          responseReverseEdgeSet.has(item.edge.id),
+        )
       }
     }
   }, [
@@ -1683,6 +1750,8 @@ export function Canvas3D({
     selection,
     hoveredEdgeId,
     activeEdgeSet,
+    responseEdgeSet,
+    responseReverseEdgeSet,
     sceneStyle,
     simulation.edgePacketKinds,
     simulation.edgeTravelDurationSec,
@@ -2068,11 +2137,7 @@ export function Canvas3D({
                 style={{ left: 0, top: 0, opacity: 0 }}
                 className="pointer-events-auto absolute will-change-transform"
               >
-                <div
-                  className="group flex items-center gap-1"
-                  onMouseEnter={() => setHoveredNodeId(node.id)}
-                  onMouseLeave={() => setHoveredNodeId((prev) => (prev === node.id ? null : prev))}
-                >
+                <div className="group flex items-center gap-1">
                   <div
                     onClick={() => {
                       if (connectMode) {
@@ -2248,18 +2313,6 @@ export function Canvas3D({
           </div>
         )}
       </div>
-
-      {/* Hover Info Card for 3D board nodes */}
-      {hoveredNodeId && !connectMode && nodeById.get(hoveredNodeId) && (
-        <div className="pointer-events-none absolute bottom-16 left-3 z-30 w-72">
-          <ModuleInfoCard
-            type={nodeById.get(hoveredNodeId)!.type}
-            node={nodeById.get(hoveredNodeId)!}
-            healthNote={simulation.nodeTelemetry[hoveredNodeId]}
-            hint="Click to inspect · Press H for full guide"
-          />
-        </div>
-      )}
 
       {/* Floating Bottom Grid Legend + Step Capsule */}
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-wrap items-end justify-between gap-2">

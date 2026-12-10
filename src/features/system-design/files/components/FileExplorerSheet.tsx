@@ -41,7 +41,7 @@ import {
 import { STARTER_PROMPTS } from '@/features/system-design/architect/lib/generator'
 import { formatRelativeTime, slugifyFilename } from '@/features/system-design/files/lib/fileStore'
 import { cn } from 'cn'
-import type { ArchitectureFile, ArchitectureFolder } from '@/types/design'
+import type { ArchitectureFile, ArchitectureFolder } from '@/features/system-design/types'
 
 interface FileExplorerSheetProps {
   open: boolean

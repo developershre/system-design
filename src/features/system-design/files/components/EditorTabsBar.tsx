@@ -3,7 +3,7 @@ import { FileCode2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
-import type { ArchitectureFile } from "@/types/design";
+import type { ArchitectureFile } from "@/features/system-design/types";
 
 interface EditorTabsBarProps {
   openFiles: ArchitectureFile[];

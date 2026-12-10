@@ -5,7 +5,7 @@ import { SidebarProvider } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AcademyFooter } from '@/features/layout/components/AcademyFooter'
 import { AppTopNav } from '@/features/layout/components/AppTopNav'
-import { WorkspaceProvider } from '@/features/workspace/WorkspaceContext'
+import { WorkspaceProvider } from '@/features/system-design/workspace/WorkspaceContext'
 import { cn } from 'cn'
 
 export function RootLayout() {

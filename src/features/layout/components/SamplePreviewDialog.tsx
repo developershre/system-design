@@ -19,7 +19,7 @@ import {
 } from '@/features/system-design/architect/lib/generator'
 import { ModuleSvgIcon } from '@/features/system-design/catalog/components/ModuleSvgIcon'
 import { DETAIL_LEVEL_META } from '@/features/system-design/catalog/lib/modules'
-import type { DesignDetailLevel } from '@/types/design'
+import type { DesignDetailLevel } from '@/features/system-design/types'
 
 interface SamplePreviewDialogProps {
   sample: StarterPromptIdea | null

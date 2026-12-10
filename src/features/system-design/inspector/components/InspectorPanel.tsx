@@ -56,7 +56,7 @@ import type {
   GroupColorId,
   ModuleType,
   Selection,
-} from "@/types/design";
+} from "@/features/system-design/types";
 
 interface InspectorPanelProps {
   open: boolean;
@@ -86,6 +86,7 @@ interface InspectorPanelProps {
   onCenterNode: (nodeId: string | null) => void;
   onQuickFixBottleneck: (nodeId: string, addType: ModuleType) => void;
   onOpenGuide: (type: ModuleType, nodeId?: string) => void;
+  onSendRequest: () => void;
   onResetAllRoutes: () => void;
   onClearCanvas: () => void;
 }
@@ -128,6 +129,7 @@ export function InspectorPanel({
   onCenterNode,
   onQuickFixBottleneck,
   onOpenGuide,
+  onSendRequest,
   onResetAllRoutes,
   onClearCanvas,
 }: InspectorPanelProps) {
@@ -337,6 +339,7 @@ export function InspectorPanel({
                   onChangeConfig={(config) =>
                     onUpdateNode(selectedNode.id, { config })
                   }
+                  onSendRequest={onSendRequest}
                 />
 
                 <div className="space-y-1.5">
@@ -474,7 +477,9 @@ export function InspectorPanel({
                       {nodeById.get(selectedEdge.from)?.name ??
                         selectedEdge.from}
                     </Button>
-                    <span className="shrink-0 text-muted-foreground">→</span>
+                    <span className="shrink-0 text-muted-foreground">
+                      {selectedEdge.bidirectional ? "↔" : "→"}
+                    </span>
                     <Button
                       type="button"
                       variant="link"
@@ -522,6 +527,24 @@ export function InspectorPanel({
                     ))}
                   </div>
                 </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full gap-1.5"
+                  aria-pressed={Boolean(selectedEdge.bidirectional)}
+                  onClick={() =>
+                    onUpdateEdge(selectedEdge.id, {
+                      bidirectional: !selectedEdge.bidirectional,
+                    })
+                  }
+                >
+                  <ArrowLeftRight className="size-3.5" />
+                  {selectedEdge.bidirectional
+                    ? "Disable bidirectional flow"
+                    : "Enable bidirectional flow"}
+                </Button>
 
                 <Button
                   type="button"

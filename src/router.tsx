@@ -4,19 +4,19 @@ import {
   createRouter,
   redirect,
 } from "@tanstack/react-router";
-import { DataStructurePage } from "@/features/data-structures";
+import { DataStructurePage } from "@/pages/dsa/CodeLabPage";
 import {
   HomePage,
   type DashboardTrack,
-} from "@/pages/home/components/HomePage";
-import { NewDocumentPage } from "@/pages/home/components/NewDocumentPage";
+} from "@/pages/home/HomePage";
+import { NewDocumentPage } from "@/pages/home/NewDocumentPage";
 import {
   NotFoundPage,
   RootLayout,
 } from "@/features/layout/components/RootLayout";
-import { DsaQuestionsPage } from "@/pages/samples/components/DsaQuestionsPage";
-import { SystemDesignCatalogPage } from "@/pages/samples/components/SystemDesignCatalogPage";
-import { StudioPage } from "@/features/system-design";
+import { DsaQuestionsPage } from "@/pages/dsa/QuestionsPage";
+import { SystemDesignCatalogPage } from "@/pages/system-design/CatalogPage";
+import { StudioPage } from "@/pages/system-design/StudioPage";
 
 const rootRoute = createRootRoute({
   component: RootLayout,
@@ -47,6 +47,14 @@ const dsaRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/dsa",
   component: DsaQuestionsPage,
+});
+
+const leetCodeCatalogRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/leetcode",
+  beforeLoad: () => {
+    throw redirect({ to: "/dsa" });
+  },
 });
 
 const legacySamplesRedirectRoute = createRoute({
@@ -91,6 +99,7 @@ const routeTree = rootRoute.addChildren([
   homeRoute,
   systemDesignRoute,
   dsaRoute,
+  leetCodeCatalogRoute,
   legacySamplesRedirectRoute,
   newDocumentRoute,
   studioRoute,

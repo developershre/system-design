@@ -1,4 +1,4 @@
-import type { ModuleType } from '@/types/design'
+import type { ModuleType } from '@/features/system-design/types'
 
 /**
  * Behavior families — every palette type maps to exactly one family.

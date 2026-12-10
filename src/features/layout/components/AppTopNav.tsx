@@ -2,7 +2,7 @@ import { Link, useRouterState } from '@tanstack/react-router'
 import { Moon, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BrandLogo } from '@/features/layout/components/BrandLogo'
-import { useWorkspace } from '@/features/workspace/WorkspaceContext'
+import { useWorkspace } from '@/features/system-design/workspace/WorkspaceContext'
 import { cn } from 'cn'
 
 const NAV_LINKS = [

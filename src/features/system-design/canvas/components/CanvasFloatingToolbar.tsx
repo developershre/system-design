@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { TrafficLoadControl } from '@/features/system-design/simulation/components/TrafficLoadControl'
-import type { ViewMode } from '@/types/design'
+import type { ViewMode } from '@/features/system-design/types'
 import { cn } from 'cn'
 
 interface ZoomControlProps {

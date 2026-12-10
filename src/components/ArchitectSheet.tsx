@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { STARTER_PROMPTS } from "@/lib/generator";
 import { DETAIL_LEVEL_META } from "@/lib/modules";
 import { cn } from "cn";
-import type { DesignDetailLevel } from "@/types/design";
+import type { DesignDetailLevel } from "@/features/system-design/types";
 
 interface ArchitectSheetProps {
   open: boolean;

@@ -12,7 +12,7 @@ import type {
   DesignDetailLevel,
   ViewMode,
   WorkspaceFileIndex,
-} from '@/types/design'
+} from '@/features/system-design/types'
 
 export const FILE_SYSTEM_STORAGE = 'design-studio-filesystem-v1'
 export const LEGACY_WORKSPACE_STORAGE = 'design-studio-workspace-v3'

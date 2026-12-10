@@ -43,7 +43,7 @@ import {
 } from "@/components/ui/tooltip";
 import { BrandLogo } from "@/features/layout/components/BrandLogo";
 import type { SidebarTabId } from "@/features/system-design/layout/components/WorkspaceSidebar";
-import type { ViewMode } from "@/types/design";
+import type { ViewMode } from "@/features/system-design/types";
 import { cn } from "cn";
 
 interface StudioSideDockProps {

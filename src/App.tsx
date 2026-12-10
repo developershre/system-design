@@ -30,7 +30,7 @@ import type {
   ModuleType,
   Selection,
   ViewMode,
-} from '@/types/design'
+} from '@/features/system-design/types'
 
 const THEME_STORAGE = 'design-studio-theme'
 const DESIGN_STORAGE = 'design-studio-workspace-v3'
@@ -181,11 +181,18 @@ export function App() {
 
   useEffect(() => {
     if (!isPlaying || simulation.steps.length === 0) return
-    const timer = window.setInterval(() => {
-      setActiveStepIndex((prev) => (prev + 1) % simulation.steps.length)
-    }, 1600)
-    return () => window.clearInterval(timer)
-  }, [isPlaying, simulation.steps.length])
+    const current = simulation.steps[Math.min(activeStepIndex, simulation.steps.length - 1)]
+    if (activeStepIndex >= simulation.steps.length - 1) {
+      setIsPlaying(false)
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setActiveStepIndex((prev) =>
+        Math.min(prev + 1, simulation.steps.length - 1),
+      )
+    }, current.durationMs ?? 1600)
+    return () => window.clearTimeout(timer)
+  }, [isPlaying, activeStepIndex, simulation.steps])
 
   const selectedNode = useMemo(() => {
     if (selection?.kind !== 'node') return null
@@ -262,7 +269,7 @@ export function App() {
     setError(null)
     setIsGenerating(true)
     try {
-      const result = await generateDesign(prompt, detailLevel)
+      const result = await generateDesign(prompt, detailLevel, trafficRps)
       setNodes(result.nodes)
       setEdges(result.edges)
       setGroups([])
@@ -556,6 +563,9 @@ export function App() {
       setIsPlaying(false)
     } else {
       setIsSimActive(true)
+      if (activeStepIndex >= simulation.steps.length - 1) {
+        setActiveStepIndex(0)
+      }
       setIsPlaying(true)
     }
   }
@@ -571,14 +581,16 @@ export function App() {
     if (simulation.steps.length === 0) return
     setIsPlaying(false)
     setIsSimActive(true)
-    setActiveStepIndex((prev) => (prev - 1 + simulation.steps.length) % simulation.steps.length)
+    setActiveStepIndex((prev) => Math.max(0, prev - 1))
   }
 
   const handleStepNext = () => {
     if (simulation.steps.length === 0) return
     setIsPlaying(false)
     setIsSimActive(true)
-    setActiveStepIndex((prev) => (prev + 1) % simulation.steps.length)
+    setActiveStepIndex((prev) =>
+      Math.min(simulation.steps.length - 1, prev + 1),
+    )
   }
 
   const shortcutHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {})
@@ -980,6 +992,7 @@ export function App() {
           onCenterNode={(nodeId) => setCenterRequest({ nodeId, nonce: Date.now() })}
           onQuickFixBottleneck={handleQuickFixBottleneck}
           onOpenGuide={(type, nodeId) => setGuideTarget({ type, nodeId })}
+          onSendRequest={handleReplaySim}
           onResetAllRoutes={handleResetAllRoutes}
           onClearCanvas={handleClearCanvas}
         />

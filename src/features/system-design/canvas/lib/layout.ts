@@ -1,5 +1,5 @@
 import { MODULE_MAP } from '@/features/system-design/catalog/lib/modules'
-import type { DesignEdge, DesignGroup, DesignNode, GroupBounds } from '@/types/design'
+import type { DesignEdge, DesignGroup, DesignNode, GroupBounds } from '@/features/system-design/types'
 
 export const NODE_WIDTH = 204
 export const NODE_HEIGHT = 84

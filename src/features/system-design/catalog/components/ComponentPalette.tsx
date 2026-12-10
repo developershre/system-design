@@ -30,7 +30,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { MODULE_DEFINITIONS, type ModuleCategory } from '@/features/system-design/catalog/lib/modules'
 import { cn } from 'cn'
-import type { DesignNode, ModuleType, ViewMode } from '@/types/design'
+import type { DesignNode, ModuleType, ViewMode } from '@/features/system-design/types'
 
 interface ComponentPaletteProps {
   onAddModule: (type: ModuleType) => void

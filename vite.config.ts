@@ -21,7 +21,26 @@ function aiArchitectureEndpointPlugin(): Plugin {
     middlewares.use('/api/generate', (req, res) => {
       const fileEnv = loadEnv(mode, process.cwd(), '')
       const mergedEnv = { ...process.env, ...fileEnv }
-      void handleGenerateRequest(req, res, mergedEnv)
+      // A rejected handler would otherwise become an unhandled rejection and kill the dev server,
+      // which surfaces in the browser as "Failed to fetch" on every later request.
+      res.on('error', () => {
+        // Client aborted mid-response; nothing to do, but never let it crash the process.
+      })
+      handleGenerateRequest(req, res, mergedEnv).catch((error: unknown) => {
+        console.error('[api/generate] handler failed:', error)
+        if (res.headersSent) {
+          res.end()
+          return
+        }
+        res.statusCode = 500
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-store, max-age=0')
+        res.end(
+          JSON.stringify({
+            error: 'The architecture service hit an unexpected error. Please try again.',
+          }),
+        )
+      })
     })
   }
 

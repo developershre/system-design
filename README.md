@@ -2,33 +2,34 @@
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
-## AI provider setup (OpenRouter)
+## AI provider setup (Gemini)
 
-The `/api/generate` endpoint runs on three interchangeable backends:
-
-| Env | Provider | Notes |
-| --- | --- | --- |
-| `OPENROUTER_API_KEY` | [OpenRouter](https://openrouter.ai/keys) | **Recommended.** One key, every free model. |
-| `GEMINI_API_KEY` | Google Gemini | Alternative provider. |
-| `AI_PROVIDER=openrouter` \| `gemini` | Force a provider | Default is auto: OpenRouter wins if its key is set. |
+The `/api/generate` endpoint uses Google Gemini. Create a key in
+[Google AI Studio](https://aistudio.google.com/apikey), add it to `.env`, and start the
+development server:
 
 ```bash
-cp .env.example .env   # then paste your key
-OPENROUTER_API_KEY=sk-or-v1-...
+cp .env.example .env
+# Set GEMINI_API_KEY in .env
 npm run dev
 ```
 
-With `OPENROUTER_FREE_ONLY=true` (the default) the server fetches OpenRouter's model
-catalog, keeps only free (`:free` / $0) text models, ranks them by JSON-reliability and
-context window, and walks down that list until one returns a valid architecture. It also
-falls back to OpenRouter's `openrouter/free` router, so a single key covers the whole free
-tier — no per-model keys or credits needed.
+`GEMINI_MODEL` optionally selects a model; otherwise the server uses its default and
+configured fallbacks. Live responses include the provider and model used. Free-tier
+Gemini quotas are tracked per model, so when the selected model is out of daily quota
+the server automatically walks its fallback model list before reporting the rate limit.
 
-- `OPENROUTER_MODEL=model-a,model-b` — pin model(s) to try first (comma separated).
-- `OPENROUTER_FREE_ONLY=false` — allow paid models too (spends your credit balance).
+Generation requests are limited to 5 per client per minute, with at most 2 Gemini
+generations running concurrently, 8 waiting globally, and 2 waiting per client. Each
+Gemini model attempt has a 90-second timeout and the whole fallback walk is capped at
+150 seconds of wall clock; rejected requests include a `Retry-After` header.
+The limiter and queue are held in process memory, so limits are per server instance and
+are not shared across a horizontally scaled or serverless deployment.
 
-Live responses include `provider` and `model`, shown as a badge next to the generated
-summary so you can see which free model produced the design.
+Generated designs carry per-component tuning: the model may return a `config` object
+using only the fields each component type exposes (for example load-balancer routing,
+queue delivery mode, database sharding — never scaling on the client or DNS). Values
+are clamped and validated against the shared field registry before hydration.
 
 Currently, two official plugins are available:
 

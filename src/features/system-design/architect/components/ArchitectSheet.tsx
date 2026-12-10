@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { STARTER_PROMPTS } from "@/features/system-design/architect/lib/generator";
 import { DETAIL_LEVEL_META } from "@/features/system-design/catalog/lib/modules";
 import { cn } from "cn";
-import type { DesignDetailLevel } from "@/types/design";
+import type { DesignDetailLevel } from "@/features/system-design/types";
 
 interface ArchitectSheetProps {
   open: boolean;
@@ -70,8 +70,8 @@ export function ArchitectSheet({
             </SheetTitle>
           </div>
           <SheetDescription className="text-xs">
-            Describe your system and pick Low, Mid, or High level to generate
-            the architecture.
+            Describe the product and request flow. The architect maps it to
+            components this canvas can simulate.
           </SheetDescription>
         </SheetHeader>
 
@@ -83,7 +83,7 @@ export function ArchitectSheet({
                 htmlFor="architect-prompt"
                 className="text-xs font-medium text-foreground"
               >
-                1. Describe your app or system
+                1. Describe what you want the system to do
               </Label>
               <Textarea
                 id="architect-prompt"
@@ -95,16 +95,22 @@ export function ArchitectSheet({
                     onGenerate();
                   }
                 }}
-                placeholder="Describe users, features, integrations, AWS/Kubernetes services, n8n automations, traffic scale..."
-                rows={4}
+                placeholder="Example: A food delivery app where customers browse restaurants, place and pay for orders, and track couriers live. Keep checkout synchronous, store orders and payments safely, and send courier updates asynchronously. Expect traffic spikes at dinner."
+                rows={5}
                 className="resize-none text-xs leading-relaxed"
               />
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Include users and actions, the main request and response, data to
+                persist, external integrations, background or live updates, and
+                expected scale. The AI fills gaps with minimal assumptions and
+                uses only components supported by this editor.
+              </p>
             </div>
 
             {/* Starter prompt ideas (only fill text — do not generate) */}
             <div className="space-y-1.5">
               <span className="text-[11px] font-medium text-muted-foreground">
-                Prompt ideas (click to fill prompt text):
+                Example system requests (click to edit):
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {STARTER_PROMPTS.map((idea) => (

@@ -1,6 +1,6 @@
 import { ModuleSvgIcon } from '@/features/system-design/catalog/components/ModuleSvgIcon'
 import { cn } from 'cn'
-import type { ModuleType } from '@/types/design'
+import type { ModuleType } from '@/features/system-design/types'
 
 interface IsometricNodeGraphicProps {
   type: ModuleType
@@ -1292,7 +1292,7 @@ export function IsometricNodeGraphic({
         <div className="pointer-events-none -mt-1.5 flex justify-center">
           <div
             className={cn(
-              'inline-flex max-w-[178px] items-center gap-1.5 rounded-full border bg-white/95 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-slate-900 shadow-xs backdrop-blur-xs dark:bg-slate-900/95 dark:text-slate-100',
+              'inline-flex max-w-[178px] items-center gap-1.5 overflow-hidden rounded-full border bg-white/95 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-slate-900 shadow-xs backdrop-blur-xs dark:bg-slate-900/95 dark:text-slate-100',
               isSelected
                 ? 'border-indigo-600 ring-2 ring-indigo-500/30'
                 : isActive
@@ -1307,7 +1307,7 @@ export function IsometricNodeGraphic({
             />
             <span className="truncate">{name}</span>
             {subtitle && (
-              <span className="shrink-0 rounded bg-slate-200/80 px-1 text-[8.5px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              <span className="max-w-[92px] shrink-0 truncate rounded bg-slate-200/80 px-1 text-[8.5px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                 {subtitle}
               </span>
             )}

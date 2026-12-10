@@ -1,4 +1,5 @@
 import { SYSTEM_PROMPT, sanitizeUpstreamError } from './prompt.ts'
+import { AI_CONFIG_FIELD_SPECS } from '../src/features/system-design/catalog/lib/componentFields.ts'
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3-flash-preview'
 const GEMINI_FALLBACK_MODELS = [
@@ -12,6 +13,91 @@ const GEMINI_FALLBACK_MODELS = [
 ]
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta'
 const VERTEX_EXPRESS_BASE_URL = 'https://aiplatform.googleapis.com/v1/publishers/google'
+const MODEL_DISCOVERY_TIMEOUT_MS = 15_000
+// Per-model attempt cap; every model attempt in one request shares a total
+// wall-clock budget so a hung model cannot stack timeouts across fallbacks.
+const GENERATION_TIMEOUT_MS = 90_000
+const TOTAL_WALK_BUDGET_MS = 150_000
+const MIN_ATTEMPT_REMAINING_MS = 15_000
+const MAX_OUTPUT_TOKENS = 32768
+// Reasoning tokens count against both maxOutputTokens and wall-clock latency, so cap them.
+const THINKING_BUDGET_TOKENS = 2048
+
+// Per-component tuning the model may return. Only fields the component's type
+// actually exposes are listed; hydrateGenerationResponse sanitizes again.
+const configProperties: Record<string, { type: string; enum?: readonly string[] }> = {}
+for (const spec of AI_CONFIG_FIELD_SPECS) {
+  if (spec.kind === 'number') {
+    configProperties[spec.key] = { type: 'INTEGER' }
+  } else if (spec.kind === 'boolean') {
+    configProperties[spec.key] = { type: 'BOOLEAN' }
+  } else if (spec.kind === 'enum') {
+    configProperties[spec.key] = { type: 'STRING', enum: spec.enumValues ?? [] }
+  } else {
+    configProperties[spec.key] = { type: 'STRING' }
+  }
+}
+
+export const ARCHITECTURE_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    summary: { type: 'STRING' },
+    clientRequest: {
+      type: 'OBJECT',
+      properties: {
+        method: { type: 'STRING', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] },
+        path: { type: 'STRING' },
+        body: { type: 'STRING' },
+      },
+      required: ['method', 'path', 'body'],
+    },
+    clientResponse: {
+      type: 'OBJECT',
+      properties: {
+        status: { type: 'INTEGER' },
+        body: { type: 'STRING' },
+      },
+      required: ['status', 'body'],
+    },
+    clientOutput: { type: 'STRING' },
+    flow: { type: 'ARRAY', items: { type: 'STRING' } },
+    components: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          id: { type: 'STRING' },
+          name: { type: 'STRING' },
+          type: { type: 'STRING' },
+          desc: { type: 'STRING' },
+          config: { type: 'OBJECT', properties: configProperties },
+        },
+        required: ['id', 'name', 'type', 'desc'],
+      },
+    },
+    links: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          from: { type: 'STRING' },
+          to: { type: 'STRING' },
+          label: { type: 'STRING' },
+        },
+        required: ['from', 'to', 'label'],
+      },
+    },
+  },
+  required: [
+    'summary',
+    'clientRequest',
+    'clientResponse',
+    'clientOutput',
+    'flow',
+    'components',
+    'links',
+  ],
+} as const
 
 export interface ResolvedGeminiConfig {
   apiKey: string
@@ -58,6 +144,7 @@ async function discoverGeminiModels(apiKey: string): Promise<string[]> {
   try {
     const res = await fetch(`${GEMINI_BASE_URL}/models`, {
       headers: { 'x-goog-api-key': apiKey },
+      signal: AbortSignal.timeout(MODEL_DISCOVERY_TIMEOUT_MS),
     })
     if (!res.ok) return []
     const payload = (await res.json()) as {
@@ -86,23 +173,63 @@ async function postGeminiGenerate(
   endpoint: string,
   apiKey: string,
   userPrompt: string,
+  timeoutMs: number,
 ): Promise<{ ok: boolean; status: number; text: string; errorText: string }> {
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-      generationConfig: {
-        temperature: 0.35,
-        maxOutputTokens: 3200,
-        responseMimeType: 'application/json',
-      },
-    }),
-  })
+  const send = async (generationConfig: Record<string, unknown>): Promise<Response> => {
+    try {
+      return await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig,
+        }),
+      })
+    } catch (error) {
+      if (error instanceof Error && error.name === 'TimeoutError') {
+        throw new Error(`Gemini generation exceeded ${Math.max(1, Math.round(timeoutMs / 1000))} seconds.`)
+      }
+      throw error
+    }
+  }
+
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0.2,
+    maxOutputTokens: MAX_OUTPUT_TOKENS,
+    thinkingConfig: { thinkingBudget: THINKING_BUDGET_TOKENS },
+    responseMimeType: 'application/json',
+    responseSchema: ARCHITECTURE_RESPONSE_SCHEMA,
+  }
+
+  let res: Response
+  try {
+    res = await send(generationConfig)
+    if (res.status === 400) {
+      // Some models reject thinkingConfig; retry once without it before failing.
+      const withoutThinking = { ...generationConfig }
+      delete withoutThinking.thinkingConfig
+      const retry = await send(withoutThinking)
+      if (retry.ok) {
+        res = retry
+      } else {
+        const retryText = await retry.text().catch(() => '')
+        const originalText = await res.text().catch(() => '')
+        return { ok: false, status: 400, text: '', errorText: retryText || originalText }
+      }
+    }
+  } catch (error) {
+    // A hung model becomes a walk-able transient failure instead of aborting
+    // the whole request, so the next fallback model still gets a chance.
+    if (error instanceof Error && error.message.startsWith('Gemini generation exceeded')) {
+      return { ok: false, status: 504, text: '', errorText: error.message }
+    }
+    throw error
+  }
 
   if (!res.ok) {
     const errorText = await res.text().catch(() => '')
@@ -110,13 +237,23 @@ async function postGeminiGenerate(
   }
 
   const payload = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>
   }
+  const candidate = payload.candidates?.[0]
   const text =
-    payload.candidates?.[0]?.content?.parts
+    candidate?.content?.parts
       ?.map((p) => p.text ?? '')
       .join('')
       .trim() ?? ''
+  if (!text && candidate?.finishReason === 'MAX_TOKENS') {
+    // Thinking tokens count against maxOutputTokens, so a long design can be cut off mid-JSON.
+    return {
+      ok: false,
+      status: res.status,
+      text: '',
+      errorText: 'The model hit its output token limit before finishing the architecture JSON (MAX_TOKENS).',
+    }
+  }
   return { ok: true, status: res.status, text, errorText: '' }
 }
 
@@ -125,56 +262,88 @@ export async function callGemini(
   userPrompt: string,
 ): Promise<{ text: string; modelUsed: string }> {
   const initialModels = Array.from(new Set([config.model, ...GEMINI_FALLBACK_MODELS]))
+  // Retryable failures (quota/overload/timeout) are budgeted so an outage cannot
+  // fan out into dozens of slow calls; plain "model not enabled" 404s are free.
+  const MAX_RETRYABLE_ATTEMPTS = 5
+  const TRANSIENT_STATUSES = new Set([500, 502, 503, 504])
+  const deadline = Date.now() + TOTAL_WALK_BUDGET_MS
+  let retryableAttempts = 0
   let lastError = 'Gemini request failed.'
+  let lastRateLimitError = ''
+  let lastTransientError = ''
   let sawAuthError = false
+  let sawRateLimit = false
 
-  for (const model of initialModels) {
-    const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:generateContent`
-    const attempt = await postGeminiGenerate(endpoint, config.apiKey, userPrompt)
+  // Walks one model. Returns null when the model should be skipped (404, quota,
+  // overload or timeout) so the next model can be tried, or when the retry or
+  // wall-clock budget is spent.
+  const tryModel = async (
+    model: string,
+    baseUrl: string,
+  ): Promise<{ text: string; modelUsed: string } | null> => {
+    if (sawAuthError || retryableAttempts >= MAX_RETRYABLE_ATTEMPTS) return null
+    const remainingMs = deadline - Date.now()
+    if (remainingMs < MIN_ATTEMPT_REMAINING_MS) return null
+    const endpoint = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`
+    const attempt = await postGeminiGenerate(
+      endpoint,
+      config.apiKey,
+      userPrompt,
+      Math.min(GENERATION_TIMEOUT_MS, remainingMs),
+    )
     if (attempt.ok) {
       return { text: attempt.text, modelUsed: model }
     }
     lastError = `Gemini API error (${attempt.status}): ${sanitizeUpstreamError(attempt.errorText, [config.apiKey])}`
     if (attempt.status === 401 || attempt.status === 403) {
       sawAuthError = true
-      break
+      return null
+    }
+    if (attempt.status !== 404) retryableAttempts += 1
+    if (attempt.status === 429) {
+      // Free-tier quotas are per model, so another enabled model may still work.
+      sawRateLimit = true
+      lastRateLimitError = lastError
+      return null
+    }
+    if (TRANSIENT_STATUSES.has(attempt.status)) {
+      lastTransientError = lastError
+      return null
     }
     if (attempt.status !== 404) {
       throw new Error(lastError)
     }
+    return null
   }
 
-  // Dynamically discover active Gemini 3 / 4 models enabled on this API key
-  if (!sawAuthError) {
+  for (const model of initialModels) {
+    const result = await tryModel(model, GEMINI_BASE_URL)
+    if (result) return result
+    if (sawAuthError) break
+  }
+
+  // Dynamically discover active Gemini 3 / 4 models enabled on this API key.
+  // Skip it when the key is already rate-limited or the wall-clock budget is spent.
+  if (!sawAuthError && !sawRateLimit && Date.now() < deadline) {
     const discovered = await discoverGeminiModels(config.apiKey)
     for (const model of discovered) {
       if (initialModels.includes(model)) continue
-      const endpoint = `${GEMINI_BASE_URL}/models/${encodeURIComponent(model)}:generateContent`
-      const attempt = await postGeminiGenerate(endpoint, config.apiKey, userPrompt)
-      if (attempt.ok) {
-        return { text: attempt.text, modelUsed: model }
-      }
-      lastError = `Gemini API error (${attempt.status}): ${sanitizeUpstreamError(attempt.errorText, [config.apiKey])}`
-      if (attempt.status !== 404) {
-        throw new Error(lastError)
-      }
+      const result = await tryModel(model, GEMINI_BASE_URL)
+      if (result) return result
+      if (sawAuthError) break
     }
   }
 
   // Fallback to Vertex AI Express endpoint if using an AQ. Vertex Express API key
-  if (config.apiKey.startsWith('AQ.')) {
+  if (!sawAuthError && config.apiKey.startsWith('AQ.') && Date.now() < deadline) {
     for (const model of initialModels) {
-      const endpoint = `${VERTEX_EXPRESS_BASE_URL}/models/${encodeURIComponent(model)}:generateContent`
-      const attempt = await postGeminiGenerate(endpoint, config.apiKey, userPrompt)
-      if (attempt.ok) {
-        return { text: attempt.text, modelUsed: model }
-      }
-      lastError = `Gemini API error (${attempt.status}): ${sanitizeUpstreamError(attempt.errorText, [config.apiKey])}`
-      if (attempt.status !== 404 && attempt.status !== 401 && attempt.status !== 403) {
-        throw new Error(lastError)
-      }
+      const result = await tryModel(model, VERTEX_EXPRESS_BASE_URL)
+      if (result) return result
+      if (sawAuthError) break
     }
   }
 
-  throw new Error(lastError)
+  throw new Error(
+    sawAuthError ? lastError : lastRateLimitError || lastTransientError || lastError,
+  )
 }

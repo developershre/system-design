@@ -1,4 +1,4 @@
-import type { DesignEdge, DesignNode } from '@/types/design'
+import type { DesignEdge, DesignNode } from '@/features/system-design/types'
 
 export interface Point2D {
   x: number

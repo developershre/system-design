@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/sheet";
 import { MODULE_DEFINITIONS, type ModuleCategory } from "@/lib/modules";
 import { cn } from "cn";
-import type { DesignNode, ModuleType, ViewMode } from "@/types/design";
+import type { DesignNode, ModuleType, ViewMode } from "@/features/system-design/types";
 
 interface ComponentPaletteProps {
   open: boolean;
