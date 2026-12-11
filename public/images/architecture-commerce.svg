@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="80" y1="35" x2="890" y2="570" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#342617"/>
+      <stop offset="1" stop-color="#151A28"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#273343"/>
+      <stop offset="1" stop-color="#1A2635"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#030712" flood-opacity=".4"/>
+    </filter>
+  </defs>
+  <rect width="960" height="600" rx="28" fill="url(#bg)"/>
+  <circle cx="130" cy="100" r="210" fill="#F59E0B" fill-opacity=".08"/>
+  <text x="45" y="55" fill="#E5D6BC" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="2">COMMERCE &amp; PAYMENTS</text>
+  <rect x="52" y="96" width="342" height="435" rx="21" fill="#111B29" stroke="#4B4234" filter="url(#shadow)"/>
+  <text x="79" y="134" fill="#F4F0E8" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="700">Your order</text>
+  <text x="79" y="156" fill="#A39A89" font-family="Inter,Arial,sans-serif" font-size="10">2 items · delivery today</text>
+  <rect x="78" y="180" width="287" height="80" rx="14" fill="#1C2937"/>
+  <rect x="94" y="196" width="47" height="47" rx="11" fill="#694E34"/>
+  <path d="M105 228c2-13 5-20 13-22 8 2 11 9 13 22h-26Z" fill="#E8BF88"/>
+  <path d="M106 207c4-8 18-8 23 0" stroke="#F8DBAA" stroke-width="2"/>
+  <text x="155" y="211" fill="#EDE7DB" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600">Everyday backpack</text>
+  <text x="155" y="232" fill="#9E9B91" font-family="Inter,Arial,sans-serif" font-size="9">Color: midnight · Qty 1</text>
+  <text x="316" y="224" fill="#F5D38C" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">$68</text>
+  <rect x="78" y="272" width="287" height="80" rx="14" fill="#1C2937"/>
+  <rect x="94" y="288" width="47" height="47" rx="11" fill="#344F4A"/>
+  <path d="M101 321h33l-4-20h-25l-4 20Z" fill="#91BBA5"/>
+  <path d="M109 301v-5c0-7 11-7 11 0v5" stroke="#C9E6D5" stroke-width="2"/>
+  <text x="155" y="303" fill="#EDE7DB" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600">Travel bottle</text>
+  <text x="155" y="324" fill="#9E9B91" font-family="Inter,Arial,sans-serif" font-size="9">Color: sage · Qty 1</text>
+  <text x="316" y="316" fill="#F5D38C" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">$24</text>
+  <path d="M79 374h287" stroke="#374252"/>
+  <text x="80" y="400" fill="#A39A89" font-family="Inter,Arial,sans-serif" font-size="10">Subtotal</text>
+  <text x="317" y="400" fill="#DAD6CC" font-family="Inter,Arial,sans-serif" font-size="10">$92.00</text>
+  <text x="80" y="424" fill="#A39A89" font-family="Inter,Arial,sans-serif" font-size="10">Shipping</text>
+  <text x="319" y="424" fill="#DAD6CC" font-family="Inter,Arial,sans-serif" font-size="10">$6.00</text>
+  <text x="80" y="462" fill="#F2EDE2" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700">Total</text>
+  <text x="300" y="462" fill="#F8D38D" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="700">$98.00</text>
+  <rect x="78" y="481" width="287" height="32" rx="10" fill="#855C24"/>
+  <text x="177" y="501" fill="#FFF2D3" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700">SECURE CHECKOUT</text>
+  <path d="M394 312h73m118 0h73m-191 0c47 0 24-123 68-123h55m-55 123c46 0 26 116 70 116h55" stroke="#F3BB63" stroke-opacity=".68" stroke-width="2.5" stroke-dasharray="7 7"/>
+  <circle cx="432" cy="312" r="5" fill="#FCD998"/>
+  <circle cx="645" cy="312" r="5" fill="#FCD998"/>
+  <g filter="url(#shadow)">
+    <rect x="468" y="148" width="190" height="82" rx="17" fill="url(#panel)" stroke="#756045"/>
+    <circle cx="497" cy="181" r="14" fill="#59452B"/>
+    <path d="M491 181h12m-6-6v12" stroke="#FCD998" stroke-width="2" stroke-linecap="round"/>
+    <text x="523" y="179" fill="#F4EFE7" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">Payment Gateway</text>
+    <text x="488" y="210" fill="#B8AA92" font-family="Inter,Arial,sans-serif" font-size="9">Idempotent · PCI boundary</text>
+    <rect x="468" y="270" width="190" height="82" rx="17" fill="#18343A" stroke="#38746A"/>
+    <circle cx="497" cy="303" r="14" fill="#23564F"/>
+    <path d="M491 303h12m-6-6v12" stroke="#A7F3D0" stroke-width="2" stroke-linecap="round"/>
+    <text x="523" y="301" fill="#E6FFF7" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">Order Service</text>
+    <text x="488" y="332" fill="#A3C9BB" font-family="Inter,Arial,sans-serif" font-size="9">Inventory · fulfillment</text>
+    <rect x="468" y="392" width="190" height="82" rx="17" fill="#30263D" stroke="#76598C"/>
+    <circle cx="497" cy="425" r="14" fill="#4E3561"/>
+    <path d="M491 425h12m-6-6v12" stroke="#E9D5FF" stroke-width="2" stroke-linecap="round"/>
+    <text x="523" y="423" fill="#F6EDFC" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">Event Queue</text>
+    <text x="488" y="454" fill="#BCA9CC" font-family="Inter,Arial,sans-serif" font-size="9">Receipts · shipping updates</text>
+  </g>
+  <rect x="727" y="132" width="187" height="358" rx="19" fill="#131E2D" stroke="#394454"/>
+  <text x="750" y="166" fill="#E9E5DA" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700">Payment health</text>
+  <text x="750" y="212" fill="#F5D38C" font-family="Inter,Arial,sans-serif" font-size="28" font-weight="700">99.96%</text>
+  <text x="750" y="232" fill="#9C988E" font-family="Inter,Arial,sans-serif" font-size="9">successful authorizations</text>
+  <path d="M750 271c19 4 24-14 40-7s18 22 34 4 24 11 39-4 26-10 33-4" stroke="#F1B95F" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M750 282h142" stroke="#37404B"/>
+  <circle cx="754" cy="317" r="4" fill="#34D399"/>
+  <text x="768" y="320" fill="#C4C9CB" font-family="Inter,Arial,sans-serif" font-size="10">Ledger consistent</text>
+  <circle cx="754" cy="348" r="4" fill="#34D399"/>
+  <text x="768" y="351" fill="#C4C9CB" font-family="Inter,Arial,sans-serif" font-size="10">Fraud checks active</text>
+  <circle cx="754" cy="379" r="4" fill="#FBBF24"/>
+  <text x="768" y="382" fill="#C4C9CB" font-family="Inter,Arial,sans-serif" font-size="10">Queue lag · 180 ms</text>
+  <rect x="749" y="415" width="142" height="48" rx="11" fill="#222D39"/>
+  <text x="764" y="435" fill="#8E958F" font-family="Inter,Arial,sans-serif" font-size="9">PAYMENTS TODAY</text>
+  <text x="764" y="452" fill="#EAE4D8" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700">$284,190</text>
+</svg>

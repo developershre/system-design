@@ -211,10 +211,7 @@ export function App() {
 
   const handleSelect = (next: Selection) => {
     setSelection(next)
-    if (next !== null) {
-      setMultiSelectedIds([])
-      setIsInspectorOpen(true)
-    }
+    if (next !== null) setMultiSelectedIds([])
   }
 
   const handleToggleMultiSelect = (nodeId: string) => {
@@ -811,6 +808,7 @@ export function App() {
               selection={selection}
               multiSelectedIds={multiSelectedIds}
               onSelect={handleSelect}
+              onOpenInspector={() => setIsInspectorOpen(true)}
               onToggleMultiSelect={handleToggleMultiSelect}
               onClearMultiSelect={() => setMultiSelectedIds([])}
               onCreateGroupFromSelection={handleCreateGroupFromSelection}
@@ -843,6 +841,7 @@ export function App() {
               selection={selection}
               multiSelectedIds={multiSelectedIds}
               onSelect={handleSelect}
+              onOpenInspector={() => setIsInspectorOpen(true)}
               onToggleMultiSelect={handleToggleMultiSelect}
               onClearMultiSelect={() => setMultiSelectedIds([])}
               onCreateGroupFromSelection={handleCreateGroupFromSelection}
@@ -876,6 +875,7 @@ export function App() {
               selection={selection}
               multiSelectedIds={multiSelectedIds}
               onSelect={handleSelect}
+              onOpenInspector={() => setIsInspectorOpen(true)}
               onToggleMultiSelect={handleToggleMultiSelect}
               onClearMultiSelect={() => setMultiSelectedIds([])}
               onCreateGroupFromSelection={handleCreateGroupFromSelection}

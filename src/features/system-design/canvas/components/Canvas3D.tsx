@@ -49,6 +49,7 @@ interface Canvas3DProps {
   selection: Selection
   multiSelectedIds: string[]
   onSelect: (selection: Selection) => void
+  onOpenInspector: () => void
   onToggleMultiSelect: (nodeId: string) => void
   onClearMultiSelect: () => void
   onCreateGroupFromSelection: () => void
@@ -100,6 +101,7 @@ export function Canvas3D({
   selection,
   multiSelectedIds,
   onSelect,
+  onOpenInspector,
   onToggleMultiSelect,
   onClearMultiSelect,
   onCreateGroupFromSelection,
@@ -144,6 +146,7 @@ export function Canvas3D({
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null)
   const [snapToGrid, setSnapToGrid] = useState(true)
   const [isDragOver, setIsDragOver] = useState(false)
+  const lastCenterRequestRef = useRef<typeof centerRequest>(null)
 
   useLayoutEffect(() => {
     isPlayingRef.current = isPlaying
@@ -323,7 +326,8 @@ export function Canvas3D({
   )
 
   useEffect(() => {
-    if (!centerRequest) return
+    if (!centerRequest || centerRequest === lastCenterRequestRef.current) return
+    lastCenterRequestRef.current = centerRequest
     centerCameraOn(centerRequest.nodeId)
   }, [centerRequest, centerCameraOn])
 
@@ -2163,7 +2167,10 @@ export function Canvas3D({
                         target: { kind: 'node', id: node.id },
                       })
                     }}
-                    onDoubleClick={() => centerCameraOn(node.id)}
+                    onDoubleClick={() => {
+                      centerCameraOn(node.id)
+                      onOpenInspector()
+                    }}
                     className={cn(
                       'flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold shadow-sm backdrop-blur-md transition-all',
                       isSelected

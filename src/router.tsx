@@ -5,7 +5,6 @@ import {
   lazyRouteComponent,
   redirect,
 } from "@tanstack/react-router";
-import type { DashboardTrack } from "@/pages/home/HomePage";
 import {
   NotFoundPage,
   RootLayout,
@@ -19,17 +18,18 @@ const rootRoute = createRootRoute({
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { track?: DashboardTrack } => ({
-    track:
-      search.track === "system-design" || search.track === "dsa"
-        ? search.track
-        : undefined,
-  }),
   component: lazyRouteComponent(
-    () => import("@/pages/home/HomePage"),
-    "HomePage",
+    () => import("@/pages/home/LandingPage"),
+    "LandingPage",
+  ),
+});
+
+const dashboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/dashboard",
+  component: lazyRouteComponent(
+    () => import("@/pages/home/DashboardPage"),
+    "DashboardPage",
   ),
 });
 
@@ -42,31 +42,11 @@ const systemDesignRoute = createRoute({
   ),
 });
 
-const dsaRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/dsa",
-  component: lazyRouteComponent(
-    () => import("@/pages/dsa/QuestionsPage"),
-    "DsaQuestionsPage",
-  ),
-});
-
-const leetCodeCatalogRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/leetcode",
-  beforeLoad: () => {
-    throw redirect({ to: "/dsa" });
-  },
-});
-
 const legacySamplesRedirectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/samples",
-  beforeLoad: ({ search }) => {
-    const tab = (search as { tab?: string }).tab;
-    throw redirect({
-      to: tab === "problems" ? "/dsa" : "/system-design",
-    });
+  beforeLoad: () => {
+    throw redirect({ to: "/system-design" });
   },
 });
 
@@ -88,33 +68,13 @@ const studioRoute = createRoute({
   ),
 });
 
-const editorRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/editor",
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { problem?: string; mode?: "starter" | "solution" } => ({
-    problem: typeof search.problem === "string" ? search.problem : undefined,
-    mode:
-      search.mode === "starter" || search.mode === "solution"
-        ? search.mode
-        : undefined,
-  }),
-  component: lazyRouteComponent(
-    () => import("@/pages/dsa/CodeLabPage"),
-    "DataStructurePage",
-  ),
-});
-
 const routeTree = rootRoute.addChildren([
   homeRoute,
+  dashboardRoute,
   systemDesignRoute,
-  dsaRoute,
-  leetCodeCatalogRoute,
   legacySamplesRedirectRoute,
   newDocumentRoute,
   studioRoute,
-  editorRoute,
 ]);
 
 export const router = createRouter({

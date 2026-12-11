@@ -64,7 +64,6 @@ interface FileExplorerSheetProps {
 function FileRow({
   file,
   isActive,
-  canDelete,
   folders,
   onSelect,
   onRename,
@@ -74,7 +73,6 @@ function FileRow({
 }: {
   file: ArchitectureFile
   isActive: boolean
-  canDelete: boolean
   folders: ArchitectureFolder[]
   onSelect: () => void
   onRename: (nextName: string) => void
@@ -235,8 +233,7 @@ function FileRow({
               type="button"
               variant="ghost"
               size="icon-xs"
-              disabled={!canDelete}
-              title={canDelete ? 'Delete file' : 'At least one architecture file must remain'}
+              title="Delete file"
               aria-label={`Delete ${file.name}`}
               className="text-destructive hover:text-destructive"
               onClick={onDelete}
@@ -594,7 +591,6 @@ export function FileExplorerSheet({
                             key={file.id}
                             file={file}
                             isActive={file.id === activeFileId}
-                            canDelete={files.length > 1}
                             folders={folders}
                             onSelect={() => {
                               onSelectFile(file.id)
@@ -629,7 +625,6 @@ export function FileExplorerSheet({
                   key={file.id}
                   file={file}
                   isActive={file.id === activeFileId}
-                  canDelete={files.length > 1}
                   folders={folders}
                   onSelect={() => {
                     onSelectFile(file.id)

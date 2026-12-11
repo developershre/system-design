@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="74" y1="0" x2="900" y2="600" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#102A43"/>
+      <stop offset="1" stop-color="#101828"/>
+    </linearGradient>
+    <linearGradient id="cloud" x1="450" y1="117" x2="600" y2="240" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1C4F73"/>
+      <stop offset="1" stop-color="#18324D"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" stroke="#A6C5DC" stroke-opacity=".09"/>
+    </pattern>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="15" flood-color="#030712" flood-opacity=".4"/>
+    </filter>
+  </defs>
+  <rect width="960" height="600" rx="28" fill="url(#bg)"/>
+  <rect width="960" height="600" rx="28" fill="url(#grid)"/>
+  <text x="44" y="55" fill="#C7D7E4" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="2">CLOUD-NATIVE PLATFORM</text>
+  <rect x="47" y="94" width="866" height="454" rx="22" fill="#0D1928" fill-opacity=".45" stroke="#2C465E"/>
+  <rect x="82" y="126" width="796" height="365" rx="20" fill="#13243A" fill-opacity=".65" stroke="#42617F" stroke-dasharray="8 8"/>
+  <rect x="102" y="145" width="755" height="39" rx="11" fill="#19314B"/>
+  <circle cx="124" cy="164" r="5" fill="#60A5FA"/>
+  <text x="141" y="168" fill="#D9E7F5" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">PRIVATE CLOUD NETWORK</text>
+  <text x="730" y="168" fill="#8CA5BD" font-family="Inter,Arial,sans-serif" font-size="10">3 AVAILABILITY ZONES</text>
+  <path d="M480 239v51M246 331h93m150-41v41m0-41v41m0-41v41m-243 0h467m-467 0v83m233-83v83m234-83v83" stroke="#6FC9E5" stroke-opacity=".65" stroke-width="2.5"/>
+  <path d="M480 239v51M246 331h93m150-41v41m0-41v41m0-41v41m-243 0h467m-467 0v83m233-83v83m234-83v83" stroke="#4BBDE8" stroke-opacity=".16" stroke-width="9"/>
+  <g filter="url(#shadow)">
+    <rect x="386" y="203" width="188" height="75" rx="17" fill="url(#cloud)" stroke="#4684AB"/>
+    <path d="M419 244c-9 0-15-6-15-14 0-7 6-13 13-14 4-12 19-17 29-8 9 0 15 7 15 15 0 11-7 21-18 21h-24Z" fill="#6CC7E8" fill-opacity=".24" stroke="#80D4F1" stroke-width="1.5"/>
+    <text x="478" y="236" fill="#E6F6FE" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700">API Gateway</text>
+    <text x="478" y="254" fill="#9EC5DA" font-family="Inter,Arial,sans-serif" font-size="9">TLS · routing · auth</text>
+    <rect x="171" y="294" width="151" height="73" rx="16" fill="#172A43" stroke="#4C6F9D"/>
+    <circle cx="199" cy="321" r="14" fill="#203C68"/>
+    <path d="M194 321h10m-5-5v10" stroke="#A5C8FF" stroke-width="2" stroke-linecap="round"/>
+    <text x="222" y="320" fill="#EEF4FD" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">Web Tier</text>
+    <text x="191" y="348" fill="#94A8C2" font-family="Inter,Arial,sans-serif" font-size="9">Auto-scaled · 3 pods</text>
+    <rect x="402" y="294" width="156" height="73" rx="16" fill="#172A43" stroke="#4C6F9D"/>
+    <circle cx="430" cy="321" r="14" fill="#203C68"/>
+    <path d="M425 321h10m-5-5v10" stroke="#A5C8FF" stroke-width="2" stroke-linecap="round"/>
+    <text x="453" y="320" fill="#EEF4FD" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">Service Mesh</text>
+    <text x="422" y="348" fill="#94A8C2" font-family="Inter,Arial,sans-serif" font-size="9">mTLS · service discovery</text>
+    <rect x="639" y="294" width="151" height="73" rx="16" fill="#172A43" stroke="#4C6F9D"/>
+    <circle cx="667" cy="321" r="14" fill="#203C68"/>
+    <path d="M662 321h10m-5-5v10" stroke="#A5C8FF" stroke-width="2" stroke-linecap="round"/>
+    <text x="690" y="320" fill="#EEF4FD" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">Worker Pool</text>
+    <text x="659" y="348" fill="#94A8C2" font-family="Inter,Arial,sans-serif" font-size="9">Queue-driven workloads</text>
+    <rect x="171" y="406" width="151" height="65" rx="16" fill="#30263F" stroke="#735890"/>
+    <circle cx="199" cy="432" r="13" fill="#4B3762"/>
+    <path d="M194 432h10m-5-5v10" stroke="#D8B4FE" stroke-width="2" stroke-linecap="round"/>
+    <text x="222" y="431" fill="#F3EAFE" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">Cache Cluster</text>
+    <text x="191" y="453" fill="#B5A6C6" font-family="Inter,Arial,sans-serif" font-size="9">Multi-AZ replicas</text>
+    <rect x="402" y="406" width="156" height="65" rx="16" fill="#3B3020" stroke="#8A7044"/>
+    <circle cx="430" cy="432" r="13" fill="#5B4625"/>
+    <path d="M425 432h10m-5-5v10" stroke="#FDE68A" stroke-width="2" stroke-linecap="round"/>
+    <text x="453" y="431" fill="#FFF9E6" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">SQL Cluster</text>
+    <text x="422" y="453" fill="#C7B58E" font-family="Inter,Arial,sans-serif" font-size="9">Primary + read replicas</text>
+    <rect x="639" y="406" width="151" height="65" rx="16" fill="#17382F" stroke="#3E8166"/>
+    <circle cx="667" cy="432" r="13" fill="#205342"/>
+    <path d="M662 432h10m-5-5v10" stroke="#9AF0CC" stroke-width="2" stroke-linecap="round"/>
+    <text x="690" y="431" fill="#E8FFF3" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">Object Storage</text>
+    <text x="659" y="453" fill="#A1CBB7" font-family="Inter,Arial,sans-serif" font-size="9">Versioned · encrypted</text>
+  </g>
+  <rect x="337" y="516" width="286" height="27" rx="13.5" fill="#172A3C"/>
+  <circle cx="355" cy="529.5" r="4" fill="#34D399"/>
+  <text x="369" y="533" fill="#BBD0E2" font-family="Inter,Arial,sans-serif" font-size="10">Encrypted traffic · private subnets · autoscaling</text>
+</svg>

@@ -36,6 +36,7 @@ import {
   REPLICATION_MODE_OPTIONS,
   ROUTING_ALGO_OPTIONS,
   SHARD_KEY_OPTIONS,
+  TENANT_ISOLATION_OPTIONS,
   TLS_MODE_OPTIONS,
   computeNodeCapabilities,
   getConfigSchemaForModule,
@@ -62,6 +63,8 @@ import type {
   RateLimitAlgorithm,
   ShardKeyStrategy,
   TlsTerminationMode,
+  ClientInteractionMode,
+  TenantIsolationMode,
 } from '@/features/system-design/types'
 
 interface ComponentConfigFormProps {
@@ -78,6 +81,12 @@ const HTTP_METHOD_OPTIONS: Array<SelectOption<HttpMethod>> = [
   { value: 'PUT', label: 'PUT', hint: 'Replace a resource' },
   { value: 'PATCH', label: 'PATCH', hint: 'Partially update a resource' },
   { value: 'DELETE', label: 'DELETE', hint: 'Remove a resource' },
+]
+
+const CLIENT_INTERACTION_OPTIONS: Array<SelectOption<ClientInteractionMode>> = [
+  { value: 'http', label: 'HTTP request', hint: 'Send a request and inspect the response path' },
+  { value: 'chat_message', label: 'Chat message', hint: 'Send a message through chat services and queues' },
+  { value: 'publish_event', label: 'Publish event', hint: 'Publish an event through the event pipeline' },
 ]
 
 function clampNumeric(raw: string, min: number, max: number, fallback: number): number {
@@ -477,6 +486,15 @@ export function ComponentConfigForm({
           <TabsContent value="architecture" className="mt-2.5 space-y-2.5">
             {schema.archetype === 'database' && (
               <>
+                <SelectField<TenantIsolationMode>
+                  id={`cfg-db-tenant-isolation-${node.id}`}
+                  label="Tenant data isolation"
+                  value={cfg.tenantIsolationMode ?? 'none'}
+                  options={TENANT_ISOLATION_OPTIONS}
+                  onChange={(tenantIsolationMode) =>
+                    updatePatch({ tenantIsolationMode })
+                  }
+                />
                 <SelectField<ReplicationMode>
                   id={`cfg-db-rep-${node.id}`}
                   label="Replication & Sharding Topology"
@@ -890,29 +908,88 @@ export function ComponentConfigForm({
             {node.type === 'client' && (
               <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-3">
                 <div className="text-[11px] font-semibold text-foreground">
-                  Outbound HTTP request
+                  Send a simulated interaction
                 </div>
-                <SelectField<HttpMethod>
-                  id={`cfg-http-method-${node.id}`}
-                  label="Method"
-                  value={cfg.httpMethod ?? 'GET'}
-                  options={HTTP_METHOD_OPTIONS}
-                  onChange={(httpMethod) => updatePatch({ httpMethod })}
+                <SelectField<ClientInteractionMode>
+                  id={`cfg-client-interaction-${node.id}`}
+                  label="Interaction"
+                  value={cfg.interactionMode ?? 'http'}
+                  options={CLIENT_INTERACTION_OPTIONS}
+                  onChange={(interactionMode) => updatePatch({ interactionMode })}
                 />
-                <div className="space-y-1">
-                  <Label htmlFor={`cfg-request-url-${node.id}`} className="text-[11px]">
-                    Request URL
-                  </Label>
-                  <Input
-                    id={`cfg-request-url-${node.id}`}
-                    value={cfg.requestUrl ?? ''}
-                    onChange={(event) =>
-                      updatePatch({ requestUrl: event.target.value })
-                    }
-                    placeholder="http://api.local/users"
-                    className="h-8 font-mono text-xs"
-                  />
-                </div>
+                {cfg.interactionMode === 'chat_message' ||
+                cfg.interactionMode === 'publish_event' ? (
+                  <>
+                    <div className="space-y-1">
+                      <Label htmlFor={`cfg-interaction-target-${node.id}`} className="text-[11px]">
+                        {cfg.interactionMode === 'chat_message' ? 'Channel or conversation' : 'Event topic'}
+                      </Label>
+                      <Input
+                        id={`cfg-interaction-target-${node.id}`}
+                        value={cfg.interactionTarget ?? ''}
+                        onChange={(event) =>
+                          updatePatch({ interactionTarget: event.target.value })
+                        }
+                        placeholder={cfg.interactionMode === 'chat_message' ? '#general' : 'chat.message.created'}
+                        className="h-8 font-mono text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor={`cfg-interaction-payload-${node.id}`} className="text-[11px]">
+                        {cfg.interactionMode === 'chat_message' ? 'Message' : 'Event payload'}
+                      </Label>
+                      <Textarea
+                        id={`cfg-interaction-payload-${node.id}`}
+                        value={cfg.interactionPayload ?? ''}
+                        onChange={(event) =>
+                          updatePatch({ interactionPayload: event.target.value })
+                        }
+                        placeholder={cfg.interactionMode === 'chat_message' ? 'Hello from the simulator' : '{"roomId":"room-42","text":"Hello"}'}
+                        rows={3}
+                        className="resize-y font-mono text-xs"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <SelectField<HttpMethod>
+                      id={`cfg-http-method-${node.id}`}
+                      label="Method"
+                      value={cfg.httpMethod ?? 'GET'}
+                      options={HTTP_METHOD_OPTIONS}
+                      onChange={(httpMethod) => updatePatch({ httpMethod })}
+                    />
+                    <div className="space-y-1">
+                      <Label htmlFor={`cfg-request-url-${node.id}`} className="text-[11px]">
+                        Request URL
+                      </Label>
+                      <Input
+                        id={`cfg-request-url-${node.id}`}
+                        value={cfg.requestUrl ?? ''}
+                        onChange={(event) =>
+                          updatePatch({ requestUrl: event.target.value })
+                        }
+                        placeholder="http://api.local/users"
+                        className="h-8 font-mono text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor={`cfg-request-body-${node.id}`} className="text-[11px]">
+                        Request body
+                      </Label>
+                      <Textarea
+                        id={`cfg-request-body-${node.id}`}
+                        value={cfg.requestBody ?? ''}
+                        onChange={(event) =>
+                          updatePatch({ requestBody: event.target.value })
+                        }
+                        placeholder='{"name":"Ada"}'
+                        rows={3}
+                        className="resize-y font-mono text-xs"
+                      />
+                    </div>
+                  </>
+                )}
                 <div className="space-y-1">
                   <Label htmlFor={`cfg-client-ip-${node.id}`} className="text-[11px]">
                     Client source IP
@@ -928,18 +1005,15 @@ export function ComponentConfigForm({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor={`cfg-request-body-${node.id}`} className="text-[11px]">
-                    Request body
+                  <Label htmlFor={`cfg-tenant-id-${node.id}`} className="text-[11px]">
+                    Tenant ID (optional)
                   </Label>
-                  <Textarea
-                    id={`cfg-request-body-${node.id}`}
-                    value={cfg.requestBody ?? ''}
-                    onChange={(event) =>
-                      updatePatch({ requestBody: event.target.value })
-                    }
-                    placeholder='{"name":"Ada"}'
-                    rows={3}
-                    className="resize-y font-mono text-xs"
+                  <Input
+                    id={`cfg-tenant-id-${node.id}`}
+                    value={cfg.tenantId ?? ''}
+                    onChange={(event) => updatePatch({ tenantId: event.target.value })}
+                    placeholder="tenant-acme"
+                    className="h-8 font-mono text-xs"
                   />
                 </div>
                 <Button
@@ -950,11 +1024,18 @@ export function ComponentConfigForm({
                   className="w-full gap-2"
                 >
                   <Play className="size-3.5" />
-                  Send HTTP Request
+                  {cfg.interactionMode === 'chat_message'
+                    ? 'Send Chat Message'
+                    : cfg.interactionMode === 'publish_event'
+                      ? 'Publish Event'
+                      : (cfg.httpMethod ?? 'GET') === 'GET'
+                        ? 'Fetch HTTP Response'
+                        : 'Send HTTP Request'}
                 </Button>
                 <p className="text-[10px] leading-relaxed text-muted-foreground">
-                  Runs the configured request through connected components. No external
-                  network request is made.
+                  Simulates the request through connected services. Parallel
+                  service branches are combined, and streaming services return
+                  incremental chunks. No external network request is made.
                 </p>
               </div>
             )}

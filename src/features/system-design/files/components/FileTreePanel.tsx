@@ -44,7 +44,6 @@ interface FileTreePanelProps {
 function TreeFileItem({
   file,
   isActive,
-  canDelete,
   onSelect,
   onRename,
   onDuplicate,
@@ -52,7 +51,6 @@ function TreeFileItem({
 }: {
   file: ArchitectureFile
   isActive: boolean
-  canDelete: boolean
   onSelect: () => void
   onRename: (nextName: string) => void
   onDuplicate: () => void
@@ -173,16 +171,14 @@ function TreeFileItem({
             >
               <Download className="size-3" />
             </button>
-            {canDelete && (
-              <button
-                type="button"
-                title="Delete file"
-                onClick={onDelete}
-                className="rounded p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
-              >
-                <Trash2 className="size-3" />
-              </button>
-            )}
+            <button
+              type="button"
+              title="Delete file"
+              onClick={onDelete}
+              className="rounded p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+            >
+              <Trash2 className="size-3" />
+            </button>
           </div>
         </>
       )}
@@ -551,7 +547,6 @@ export function FileTreePanel({
                       key={file.id}
                       file={file}
                       isActive={file.id === activeFileId}
-                      canDelete={files.length > 1}
                       onSelect={() => onSelectFile(file.id)}
                       onRename={(name) => onRenameFile(file.id, name)}
                       onDuplicate={() => onDuplicateFile(file.id)}
@@ -575,7 +570,6 @@ export function FileTreePanel({
             key={file.id}
             file={file}
             isActive={file.id === activeFileId}
-            canDelete={files.length > 1}
             onSelect={() => onSelectFile(file.id)}
             onRename={(name) => onRenameFile(file.id, name)}
             onDuplicate={() => onDuplicateFile(file.id)}

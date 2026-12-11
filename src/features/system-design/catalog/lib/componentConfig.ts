@@ -16,6 +16,7 @@ import type {
   CacheMode,
   ShardKeyStrategy,
   TlsTerminationMode,
+  TenantIsolationMode,
 } from '../../types.js'
 
 export type ComponentConfigArchetype =
@@ -116,7 +117,7 @@ export const BACKPRESSURE_POLICY_OPTIONS: Array<SelectOption<BackpressurePolicy>
 export const EXECUTION_MODE_OPTIONS: Array<SelectOption<ExecutionMode>> = [
   { value: 'sync_blocking', label: 'Sync Request / Reply', hint: 'Blocks worker thread until downstream returns' },
   { value: 'async_non_blocking', label: 'Async Event Loop', hint: 'High concurrency non-blocking I/O multiplexing' },
-  { value: 'streaming', label: 'Streaming / Persistent', hint: 'Long-lived gRPC, SSE, or WebSocket stream' },
+  { value: 'streaming', label: 'Streaming / Persistent', hint: 'Returns incremental SSE, gRPC, or WebSocket response chunks' },
 ]
 
 export const ROUTING_ALGO_OPTIONS: Array<SelectOption<RoutingAlgorithm>> = [
@@ -182,6 +183,13 @@ export const CONSISTENCY_MODE_OPTIONS: Array<SelectOption<ConsistencyMode>> = [
   { value: 'strong_acid', label: 'Strong Linearizable / ACID', hint: 'Quorum/sync guarantees (+6ms latency penalty)' },
   { value: 'read_committed', label: 'Read Committed', hint: 'Standard OLTP isolation with minimal lock overhead' },
   { value: 'eventual', label: 'Eventual Consistency', hint: 'Fast local reads (-25% read ms), tolerates replica lag' },
+]
+
+export const TENANT_ISOLATION_OPTIONS: Array<SelectOption<TenantIsolationMode>> = [
+  { value: 'none', label: 'No tenant isolation', hint: 'Single-tenant database or isolation handled elsewhere' },
+  { value: 'shared_rows', label: 'Shared tables (tenant_id)', hint: 'Enforce tenant_id in every row, query, and unique key' },
+  { value: 'schema_per_tenant', label: 'Schema per tenant', hint: 'Route each tenant to a separate database schema' },
+  { value: 'database_per_tenant', label: 'Database per tenant', hint: 'Route each tenant to a dedicated database' },
 ]
 
 /**
@@ -586,7 +594,7 @@ export function getConfigSchemaForModule(type: ModuleType): ComponentConfigSchem
                       ? 'Edge Cache & Delivery'
                       : 'API Routing, TLS & Resilience',
         subtitle: isClient
-          ? 'Configure the concrete outbound request this client sends into the architecture. Scaling, resilience, and routing settings do not apply to the requester.'
+          ? 'Configure and send an HTTP request, chat message, or event through the connected architecture. No external network request is made.'
           : isDns
             ? 'Register the hostnames this architecture resolves before traffic reaches the edge. Capacity and routing settings do not apply to name lookups.'
             : isVpc
@@ -850,12 +858,19 @@ export function resolveNodeConfig(node: DesignNode): ComponentConfigSchema['defa
     routingWeight: 1,
     ...(node.type === 'client'
       ? {
+          interactionMode: 'http',
+          interactionTarget: '',
+          interactionPayload: '',
+          tenantId: '',
           httpMethod: 'GET',
           requestUrl: 'http://api.local/health',
           requestBody: '',
           clientIpAddress: '203.0.113.10',
           requestSequence: 0,
         }
+      : {}),
+    ...(getComponentArchetype(node.type) === 'database'
+      ? { tenantIsolationMode: 'none' }
       : {}),
     ...(node.type === 'dns' || node.type === 'aws_route53'
       ? { dnsRecords: 'api.local=10.0.0.10' }

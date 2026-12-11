@@ -162,17 +162,23 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const { data: initialFs } = useFileSystemQuery()
   const initialIndex = useMemo(() => initialFs ?? loadFileSystem(), [initialFs])
+  const initialActiveFileId =
+    initialIndex.files.find((f) => f.id === initialIndex.activeFileId)?.id ??
+    initialIndex.files[0]?.id ??
+    ''
   const initialActiveFile = useMemo(
     () =>
-      initialIndex.files.find((f) => f.id === initialIndex.activeFileId) ??
-      initialIndex.files[0],
-    [initialIndex],
+      initialIndex.files.find((f) => f.id === initialActiveFileId) ??
+      createArchitectureFile({ name: 'Untitled Architecture' }),
+    [initialIndex, initialActiveFileId],
   )
 
   const [storedFiles, setStoredFiles] = useState<ArchitectureFile[]>(initialIndex.files)
   const [folders, setFolders] = useState<ArchitectureFolder[]>(initialIndex.folders)
-  const [activeFileId, setActiveFileId] = useState<string>(initialActiveFile.id)
-  const [openTabIds, setOpenTabIds] = useState<string[]>([initialActiveFile.id])
+  const [activeFileId, setActiveFileId] = useState<string>(initialActiveFileId)
+  const [openTabIds, setOpenTabIds] = useState<string[]>(
+    initialActiveFileId ? [initialActiveFileId] : [],
+  )
 
   const [prompt, setPrompt] = useState(initialActiveFile.prompt)
   const [detailLevel, setDetailLevel] = useState<DesignDetailLevel>(initialActiveFile.detailLevel)
@@ -312,8 +318,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   )
 
   const activeFile = useMemo(
-    () => allFiles.find((f) => f.id === activeFileId) ?? allFiles[0],
-    [allFiles, activeFileId],
+    () =>
+      allFiles.find((f) => f.id === activeFileId) ??
+      allFiles[0] ??
+      initialActiveFile,
+    [allFiles, activeFileId, initialActiveFile],
   )
 
   const skipNextPersistRef = useRef(false)
@@ -421,12 +430,32 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setCenterRequest({ nodeId: null, nonce: Date.now() })
   }
 
+  const clearActiveWorkspace = () => {
+    setActiveFileId('')
+    setOpenTabIds([])
+    setPrompt('')
+    setDetailLevel('mid')
+    setNodes([])
+    setEdges([])
+    setGroups([])
+    setSummary('')
+    setClientOutput('')
+    setFlow([])
+    setTrafficRps(5000)
+    setGenerateError(null)
+    setActiveStepIndex(0)
+    setIsSimActive(false)
+    setIsPlaying(false)
+    setStudioResetNonce((n) => n + 1)
+    setCenterRequest({ nodeId: null, nonce: Date.now() })
+  }
+
   const openEditorFiles = useMemo(() => {
     const byId = new Map(allFiles.map((f) => [f.id, f]))
     const resolved = openTabIds
       .map((id) => byId.get(id))
       .filter((f): f is ArchitectureFile => Boolean(f))
-    if (resolved.length === 0 && activeFile) return [activeFile]
+    if (resolved.length === 0 && allFiles.length > 0 && activeFile) return [activeFile]
     return resolved
   }, [allFiles, openTabIds, activeFile])
 
@@ -489,12 +518,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }
 
   const handleDeleteFile = (fileId: string) => {
-    if (allFiles.length <= 1) return
     const remaining = allFiles.filter((f) => f.id !== fileId)
+    if (remaining.length === allFiles.length) return
     setStoredFiles(remaining)
     setOpenTabIds((prev) => prev.filter((id) => id !== fileId))
-    if (fileId === activeFileId) {
-      applyFileToCanvas(remaining[0])
+    if (fileId === activeFileId || remaining.length === 0) {
+      if (remaining[0]) {
+        applyFileToCanvas(remaining[0])
+      } else {
+        clearActiveWorkspace()
+      }
     }
   }
 

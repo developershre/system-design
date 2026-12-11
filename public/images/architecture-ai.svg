@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="70" y1="25" x2="870" y2="580" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#251B43"/>
+      <stop offset="1" stop-color="#11172C"/>
+    </linearGradient>
+    <linearGradient id="answer" x1="466" y1="295" x2="820" y2="464" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#27426A"/>
+      <stop offset="1" stop-color="#1C2C4A"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="15" flood-color="#030712" flood-opacity=".4"/>
+    </filter>
+  </defs>
+  <rect width="960" height="600" rx="28" fill="url(#bg)"/>
+  <circle cx="765" cy="91" r="175" fill="#7C3AED" fill-opacity=".12"/>
+  <circle cx="177" cy="479" r="200" fill="#2563EB" fill-opacity=".09"/>
+  <text x="45" y="55" fill="#D4C9F0" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700" letter-spacing="2">AI KNOWLEDGE PLATFORM</text>
+  <rect x="48" y="93" width="274" height="445" rx="21" fill="#101A2D" stroke="#473C68" filter="url(#shadow)"/>
+  <text x="73" y="128" fill="#EFEAFF" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="700">Knowledge sources</text>
+  <rect x="72" y="151" width="225" height="70" rx="13" fill="#1A2540"/>
+  <rect x="88" y="167" width="35" height="39" rx="8" fill="#54365D"/>
+  <path d="M97 176h17m-17 7h17m-17 7h12" stroke="#F0ABFC" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="137" y="177" fill="#EAE5F8" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600">Product handbook.pdf</text>
+  <text x="137" y="196" fill="#9F9AB5" font-family="Inter,Arial,sans-serif" font-size="9">42 pages · indexed</text>
+  <rect x="72" y="233" width="225" height="70" rx="13" fill="#1A2540"/>
+  <rect x="88" y="249" width="35" height="39" rx="8" fill="#2D4B71"/>
+  <path d="M97 258h17m-17 7h17m-17 7h12" stroke="#93C5FD" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="137" y="259" fill="#EAE5F8" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600">API reference.md</text>
+  <text x="137" y="278" fill="#9F9AB5" font-family="Inter,Arial,sans-serif" font-size="9">18 pages · indexed</text>
+  <rect x="72" y="315" width="225" height="70" rx="13" fill="#1A2540"/>
+  <rect x="88" y="331" width="35" height="39" rx="8" fill="#465238"/>
+  <path d="M97 340h17m-17 7h17m-17 7h12" stroke="#BEF264" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="137" y="341" fill="#EAE5F8" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600">Incident reports</text>
+  <text x="137" y="360" fill="#9F9AB5" font-family="Inter,Arial,sans-serif" font-size="9">203 records · indexed</text>
+  <rect x="72" y="411" width="225" height="89" rx="14" fill="#151F35" stroke="#423A60"/>
+  <circle cx="94" cy="437" r="6" fill="#C084FC"/>
+  <text x="110" y="440" fill="#D9D3E8" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="600">Vector index ready</text>
+  <text x="89" y="465" fill="#9F9AB5" font-family="Inter,Arial,sans-serif" font-size="9">1.2M embeddings · 24 namespaces</text>
+  <rect x="353" y="215" width="145" height="110" rx="18" fill="#1B2A43" stroke="#4A638A"/>
+  <circle cx="425" cy="253" r="21" fill="#293B61"/>
+  <path d="M415 253h20m-10-10v20" stroke="#A5B4FC" stroke-width="2" stroke-linecap="round"/>
+  <text x="384" y="294" fill="#E9E8FA" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">Query Router</text>
+  <text x="370" y="311" fill="#989CB6" font-family="Inter,Arial,sans-serif" font-size="9">Intent · access control</text>
+  <path d="M322 263h31m145 0h32m-32 0c33 0 19-102 55-102h34m-34 102c31 0 20 102 55 102h34" stroke="#BDA7FC" stroke-opacity=".7" stroke-width="2.5" stroke-dasharray="7 7"/>
+  <circle cx="339" cy="263" r="4" fill="#E9D5FF"/>
+  <circle cx="519" cy="263" r="4" fill="#E9D5FF"/>
+  <rect x="585" y="113" width="171" height="94" rx="18" fill="#2B2345" stroke="#75599B"/>
+  <circle cx="614" cy="145" r="14" fill="#493266"/>
+  <path d="m614 135 3.2 7.8 7.8 3.2-7.8 3.2-3.2 7.8-3.2-7.8-7.8-3.2 7.8-3.2 3.2-7.8Z" fill="#E9D5FF"/>
+  <text x="639" y="147" fill="#F4EBFF" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">LLM Gateway</text>
+  <text x="604" y="182" fill="#B3A4C8" font-family="Inter,Arial,sans-serif" font-size="9">Streaming response · guardrails</text>
+  <rect x="585" y="318" width="171" height="94" rx="18" fill="#20304B" stroke="#536C9C"/>
+  <circle cx="614" cy="350" r="14" fill="#2D436D"/>
+  <circle cx="611" cy="347" r="2" fill="#C4B5FD"/>
+  <circle cx="617" cy="347" r="2" fill="#C4B5FD"/>
+  <path d="M610 354c2 2 6 2 8 0" stroke="#C4B5FD" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="639" y="352" fill="#ECF1FF" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">Vector Search</text>
+  <text x="604" y="387" fill="#A0AEC6" font-family="Inter,Arial,sans-serif" font-size="9">Semantic + keyword retrieval</text>
+  <path d="M756 160h30c27 0 22 74 50 74m-80 134h30c27 0 22-74 50-74" stroke="#79DCCB" stroke-opacity=".6" stroke-width="2.5" stroke-dasharray="6 7"/>
+  <circle cx="838" cy="234" r="4" fill="#A7F3D0"/>
+  <circle cx="838" cy="308" r="4" fill="#A7F3D0"/>
+  <g filter="url(#shadow)">
+    <rect x="777" y="247" width="145" height="121" rx="18" fill="url(#answer)" stroke="#59769D"/>
+    <circle cx="801" cy="273" r="9" fill="#285A66"/>
+    <path d="m797 273 3 3 5-6" stroke="#A7F3D0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="818" y="276" fill="#DAE8F8" font-family="Inter,Arial,sans-serif" font-size="9" font-weight="700">GROUNDED ANSWER</text>
+    <path d="M795 297h108m-108 12h92m-92 12h102" stroke="#90A6C4" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"/>
+    <rect x="795" y="337" width="75" height="18" rx="6" fill="#23465B"/>
+    <text x="804" y="349" fill="#A7F3D0" font-family="Inter,Arial,sans-serif" font-size="8">3 citations</text>
+  </g>
+  <rect x="354" y="432" width="568" height="83" rx="18" fill="#131F34" stroke="#354665"/>
+  <circle cx="384" cy="473" r="14" fill="#293B61"/>
+  <path d="M378 473h12m-6-6v12" stroke="#C4B5FD" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="409" y="465" fill="#E1E7F3" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600">Ask about your systems...</text>
+  <text x="409" y="486" fill="#8794AD" font-family="Inter,Arial,sans-serif" font-size="9">Answers cite the documents your team trusts.</text>
+  <rect x="856" y="453" width="44" height="39" rx="11" fill="#42316A"/>
+  <path d="m871 473 11-7v14l-11-7Z" fill="#E9D5FF"/>
+</svg>

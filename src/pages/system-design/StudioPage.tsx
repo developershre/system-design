@@ -13,6 +13,7 @@ import {
 } from "@/features/system-design/catalog/components/ComponentGuideDialog";
 import { EditorTabsBar } from "@/features/system-design/files/components/EditorTabsBar";
 import { StudioSideDock } from "@/features/system-design/layout/components/StudioSideDock";
+import { SimulationTracePanel } from "@/features/system-design/layout/components/SimulationTracePanel";
 import {
   WorkspaceSidebar,
   type SidebarTabId,
@@ -86,6 +87,7 @@ function StudioWorkspace() {
     isPlaying,
     setIsPlaying,
     activeStepIndex,
+    setActiveStepIndex,
     handleTogglePlay,
     handleReplaySim,
     handleStepPrev,
@@ -152,10 +154,7 @@ function StudioWorkspace() {
 
   const handleSelect = (next: Selection) => {
     setSelection(next);
-    if (next !== null) {
-      setMultiSelectedIds([]);
-      setIsInspectorOpen(true);
-    }
+    if (next !== null) setMultiSelectedIds([]);
   };
 
   const handleToggleMultiSelect = (nodeId: string) => {
@@ -773,6 +772,7 @@ function StudioWorkspace() {
             onNewFile={() => handleCreateFile()}
             onRenameFile={handleRenameFile}
           />
+          <div className="relative min-h-0 flex-1 overflow-hidden">
           {viewMode === "3d-iso" ? (
             <CanvasIsometric
               viewMode={viewMode}
@@ -783,6 +783,7 @@ function StudioWorkspace() {
               selection={selection}
               multiSelectedIds={multiSelectedIds}
               onSelect={handleSelect}
+              onOpenInspector={() => setIsInspectorOpen(true)}
               onToggleMultiSelect={handleToggleMultiSelect}
               onClearMultiSelect={() => setMultiSelectedIds([])}
               onCreateGroupFromSelection={handleCreateGroupFromSelection}
@@ -835,6 +836,7 @@ function StudioWorkspace() {
                 selection={selection}
                 multiSelectedIds={multiSelectedIds}
                 onSelect={handleSelect}
+                onOpenInspector={() => setIsInspectorOpen(true)}
                 onToggleMultiSelect={handleToggleMultiSelect}
                 onClearMultiSelect={() => setMultiSelectedIds([])}
                 onCreateGroupFromSelection={handleCreateGroupFromSelection}
@@ -878,6 +880,7 @@ function StudioWorkspace() {
               selection={selection}
               multiSelectedIds={multiSelectedIds}
               onSelect={handleSelect}
+              onOpenInspector={() => setIsInspectorOpen(true)}
               onToggleMultiSelect={handleToggleMultiSelect}
               onClearMultiSelect={() => setMultiSelectedIds([])}
               onCreateGroupFromSelection={handleCreateGroupFromSelection}
@@ -911,6 +914,19 @@ function StudioWorkspace() {
               isDark={isDark}
             />
           )}
+            <SimulationTracePanel
+              simulation={simulation}
+              nodes={nodes}
+              activeStepIndex={activeStepIndex}
+              isPlaying={isPlaying}
+              isSimActive={isSimActive}
+              onSelectStep={(index) => {
+                setIsPlaying(false);
+                setIsSimActive(true);
+                setActiveStepIndex(index);
+              }}
+            />
+          </div>
         </div>
       </div>
 

@@ -14,6 +14,7 @@ import {
   ROUTING_ALGO_OPTIONS,
   SHARD_KEY_OPTIONS,
   TLS_MODE_OPTIONS,
+  TENANT_ISOLATION_OPTIONS,
   getComponentArchetype,
   getConfigSchemaForModule,
   REQUEST_PATH_ONLY_TYPES,
@@ -61,6 +62,7 @@ const optionValues = <T extends string>(options: ReadonlyArray<{ value: T }>): r
   options.map((option) => option.value)
 
 const HTTP_METHOD_VALUES = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
+const CLIENT_INTERACTION_VALUES = ['http', 'chat_message', 'publish_event'] as const
 const RATE_LIMIT_ALGORITHM_VALUES = optionValues(RATE_LIMIT_ALGORITHM_OPTIONS)
 const CACHE_MODE_VALUES = optionValues(CACHE_MODE_OPTIONS)
 
@@ -153,6 +155,14 @@ export const CONFIG_FIELD_SPECS: readonly ConfigFieldSpec[] = [
     group: 'archetype',
     families: ['database'],
     enumValues: optionValues(REPLICATION_MODE_OPTIONS),
+  },
+  {
+    key: 'tenantIsolationMode',
+    kind: 'enum',
+    label: 'Tenant data isolation',
+    group: 'archetype',
+    families: ['database'],
+    enumValues: optionValues(TENANT_ISOLATION_OPTIONS),
   },
   { key: 'shardCount', kind: 'number', label: 'Shard count', group: 'archetype', families: ['database'], min: 1, max: 64 },
   {
@@ -264,6 +274,10 @@ export const CONFIG_FIELD_SPECS: readonly ConfigFieldSpec[] = [
   { key: 'responseBody', kind: 'text', label: 'HTTP response body', group: 'runtime', families: 'core', maxLength: 4000, ai: false },
 
   // --- Runtime tab: client request panel (simulator-managed) ---
+  { key: 'interactionMode', kind: 'enum', label: 'Client interaction mode', group: 'runtime', families: 'core', types: ['client'], enumValues: CLIENT_INTERACTION_VALUES, ai: false },
+  { key: 'interactionTarget', kind: 'text', label: 'Message channel or event topic', group: 'runtime', families: 'core', types: ['client'], maxLength: 256, ai: false },
+  { key: 'interactionPayload', kind: 'text', label: 'Message or event payload', group: 'runtime', families: 'core', types: ['client'], maxLength: 4000, ai: false },
+  { key: 'tenantId', kind: 'text', label: 'Tenant ID', group: 'runtime', families: 'core', types: ['client'], maxLength: 256, ai: false },
   { key: 'httpMethod', kind: 'enum', label: 'HTTP method', group: 'runtime', families: 'core', types: ['client'], enumValues: HTTP_METHOD_VALUES, ai: false },
   { key: 'requestUrl', kind: 'text', label: 'Request URL', group: 'runtime', families: 'core', types: ['client'], maxLength: 2000, ai: false },
   { key: 'requestBody', kind: 'text', label: 'Request body', group: 'runtime', families: 'core', types: ['client'], maxLength: 4000, ai: false },

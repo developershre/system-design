@@ -4,7 +4,11 @@ import {
   resolveNodeConfig,
   type NodeCapabilitySnapshot,
 } from '@/features/system-design/catalog/lib/componentConfig'
-import type { DesignEdge, DesignNode } from '@/features/system-design/types'
+import type {
+  DesignEdge,
+  DesignNode,
+  ExecutionMode,
+} from '@/features/system-design/types'
 
 export type NodeHealth = 'healthy' | 'warn' | 'bottleneck'
 
@@ -57,6 +61,14 @@ export interface SimulationReport {
   clientDeviceOutput: string
 }
 
+interface ServiceResponseResult {
+  nodeId: string
+  name: string
+  status: number
+  body: string
+  executionMode?: ExecutionMode
+}
+
 const LOAD_BALANCER_TYPES = new Set([
   'load_balancer',
   'aws_alb',
@@ -74,6 +86,34 @@ function stableHash(value: string): number {
     hash = Math.imul(hash, 16777619)
   }
   return hash >>> 0
+}
+
+function splitResponseIntoChunks(body: string): string[] {
+  const characters = Array.from(body || ' ')
+  const chunkSize = Math.ceil(characters.length / 3)
+  const chunks: string[] = []
+  for (let offset = 0; offset < characters.length; offset += chunkSize) {
+    chunks.push(characters.slice(offset, offset + chunkSize).join(''))
+  }
+  return chunks
+}
+
+function serializeServiceResponses(responses: readonly ServiceResponseResult[]): string {
+  return JSON.stringify({
+    services: responses.map((response) => ({
+      service: response.name,
+      status: response.status,
+      body:
+        response.body.length > 500
+          ? `${response.body.slice(0, 500)}…`
+          : response.body,
+      ...(response.body.length > 500 ? { truncated: true } : {}),
+    })),
+  })
+}
+
+function combinedResponseStatus(responses: readonly ServiceResponseResult[]): number {
+  return responses.find((response) => response.status >= 400)?.status ?? 200
 }
 
 export function advanceClientRequestSequence(nodes: DesignNode[]): DesignNode[] {
@@ -143,10 +183,39 @@ export function analyzeAndSimulate(
   const clientRuntime = primaryClient
     ? resolveNodeConfig(primaryClient)
     : undefined
-  const httpMethod = clientRuntime?.httpMethod ?? 'GET'
+  const interactionMode = clientRuntime?.interactionMode ?? 'http'
+  const interactionTarget = clientRuntime?.interactionTarget?.trim() ?? ''
+  const interactionPayload =
+    interactionMode === 'http'
+      ? clientRuntime?.requestBody?.trim() ?? ''
+      : clientRuntime?.interactionPayload?.trim() ?? ''
+  const tenantId = clientRuntime?.tenantId?.trim() ?? ''
+  const httpMethod =
+    interactionMode === 'http' ? clientRuntime?.httpMethod ?? 'GET' : 'POST'
   const requestUrl = clientRuntime?.requestUrl ?? 'http://api.local/'
-  const requestBody = clientRuntime?.requestBody?.trim() ?? ''
   const clientIpAddress = clientRuntime?.clientIpAddress ?? '203.0.113.10'
+  const interactionWorkLabel =
+    interactionMode === 'chat_message'
+      ? 'chat message'
+      : interactionMode === 'publish_event'
+        ? 'event'
+        : 'request'
+  const interactionDestination =
+    interactionTarget ||
+    (interactionMode === 'chat_message'
+      ? '#general'
+      : interactionMode === 'publish_event'
+        ? 'default topic'
+        : '')
+  const interactionDescription =
+    interactionMode === 'http'
+      ? `${httpMethod}`
+      : interactionMode === 'chat_message'
+        ? 'chat message'
+        : 'event'
+  const payloadDescription = interactionPayload
+    ? ` with payload ${interactionPayload.slice(0, 100)}`
+    : ''
   let requestPath = '/'
   try {
     const parsedRequestUrl = new URL(requestUrl)
@@ -154,6 +223,8 @@ export function analyzeAndSimulate(
   } catch {
     requestPath = requestUrl
   }
+  if (interactionMode === 'chat_message') requestPath = '/messages'
+  if (interactionMode === 'publish_event') requestPath = '/events'
   const roots =
     clients.length > 0
       ? clients
@@ -164,6 +235,7 @@ export function analyzeAndSimulate(
   const visitedNodes = new Set<string>(startNodes.map((n) => n.id))
   const visitedEdges = new Set<string>()
   const requestEdges: DesignEdge[] = []
+  const serviceResponsesById = new Map<string, ServiceResponseResult>()
   const asyncQueueRootIds = new Set<string>()
   const pendingPushEdges: DesignEdge[] = []
   const failedClientIds = new Set<string>()
@@ -171,7 +243,15 @@ export function analyzeAndSimulate(
   const dnsProxyEdgeIds = new Set<string>()
   const routeDescriptions = new Map<string, string>()
   let requestStatus = 200
-  let requestResponseBody = '{"ok":true}'
+  let requestResponseBody =
+    interactionMode === 'http'
+      ? '{"ok":true}'
+      : JSON.stringify({
+          accepted: true,
+          type: interactionWorkLabel,
+          target: interactionDestination,
+          ...(tenantId ? { tenantId } : {}),
+        })
   let runtimeFailure: string | null = null
   const clientOffline = clients.some(
     (client) => !resolveNodeConfig(client).enabled,
@@ -190,11 +270,16 @@ export function analyzeAndSimulate(
     edgeIds: [],
     nodeIds: startNodes.map((n) => n.id),
     stage: 'init',
-    packetKind: clientOffline ? 'failed' : 'request',
+    packetKind:
+      clientOffline
+        ? 'failed'
+        : interactionMode === 'http'
+          ? 'request'
+          : 'write',
     durationMs: 900,
     description: clientOffline
       ? runtimeFailure ?? 'Client offline.'
-      : `${startNodes.map((n) => n.name).join(', ')} sends ${httpMethod} ${requestPath}${requestBody ? ` with body ${requestBody.slice(0, 100)}` : ''} (${trafficRps.toLocaleString()} req/s).`,
+      : `${startNodes.map((n) => n.name).join(', ')} sends ${interactionDescription}${interactionMode === 'http' ? ` ${requestPath}` : ` to ${interactionDestination}`}${payloadDescription}${tenantId ? ` for tenant ${tenantId}` : ''} (${trafficRps.toLocaleString()} req/s).`,
   })
 
   const stagePriority = (node: DesignNode): number => {
@@ -259,7 +344,7 @@ export function analyzeAndSimulate(
       case 'gateway': {
         const config = resolveNodeConfig(target)
         return {
-          description: `${target.name} authenticates and dispatches ${httpMethod} ${requestPath} with ${config.tlsTermination ?? 'configured'} TLS handling${config.compressionEnabled ? ' and compression' : ''}.`,
+          description: `${target.name} authenticates and dispatches ${interactionDescription}${interactionMode === 'http' ? ` ${requestPath}` : ` to ${interactionDestination}`}${tenantId ? ` for tenant ${tenantId}` : ''} with ${config.tlsTermination ?? 'configured'} TLS handling${config.compressionEnabled ? ' and compression' : ''}.`,
           packetKind: 'request',
         }
       }
@@ -288,12 +373,27 @@ export function analyzeAndSimulate(
       case 'queue': {
         const config = resolveNodeConfig(target)
         return {
-          description: `${target.name} accepts the job using ${config.deliveryMode ?? 'concurrent_batch'} delivery across ${config.partitionCount ?? config.instances} partition(s), batch size ${config.batchSize ?? 1}.`,
+          description: `${target.name} accepts the ${interactionWorkLabel} using ${config.deliveryMode ?? 'concurrent_batch'} delivery across ${config.partitionCount ?? config.instances} partition(s), batch size ${config.batchSize ?? 1}${tenantId ? `, keyed to tenant ${tenantId}` : ''}.`,
           packetKind: 'async_job',
         }
       }
       case 'database': {
         const config = resolveNodeConfig(target)
+        const isolationMode = config.tenantIsolationMode ?? 'none'
+        const isolationDescription =
+          isolationMode === 'shared_rows'
+            ? `row-level tenant_id isolation for tenant ${tenantId}`
+            : isolationMode === 'schema_per_tenant'
+              ? `schema routing for tenant ${tenantId}`
+              : isolationMode === 'database_per_tenant'
+                ? `database routing for tenant ${tenantId}`
+                : ''
+        const tenantShard =
+          tenantId &&
+          config.replicationMode === 'sharded_cluster' &&
+          config.shardKeyStrategy === 'hash_mod'
+            ? `, routed to shard ${(stableHash(tenantId) % (config.shardCount ?? 4)) + 1}/${config.shardCount ?? 4} by tenant_id`
+            : ''
         const topology =
           config.replicationMode === 'sharded_cluster'
             ? `${config.shardCount ?? 4} ${config.shardKeyStrategy ?? 'consistent_hash'} shards`
@@ -301,14 +401,14 @@ export function analyzeAndSimulate(
               ? `primary with ${config.instances} read replica(s)`
               : config.replicationMode ?? 'single_primary'
         return {
-          description: `${target.name} routes this ${packetKind === 'write' ? 'write to the primary' : 'read operation'} through its ${topology} using ${config.consistencyMode ?? 'strong_acid'} consistency.`,
+          description: `${target.name} routes this ${packetKind === 'write' ? 'write to the primary' : 'read operation'} through its ${topology} using ${config.consistencyMode ?? 'strong_acid'} consistency${isolationDescription ? ` with ${isolationDescription}` : ''}${tenantShard}.`,
           packetKind:
             packetKind === 'write' ? 'write' : 'pull_query',
         }
       }
       default:
         return {
-          description: `${target.name} processes the request and prepares the next response or downstream call.`,
+          description: `${target.name} processes ${interactionMode === 'http' ? `${httpMethod} ${requestPath}` : `${interactionWorkLabel} to ${interactionDestination}`}${tenantId ? ` for tenant ${tenantId}` : ''}${payloadDescription} and prepares the next response or downstream call.`,
           packetKind,
         }
     }
@@ -325,6 +425,13 @@ export function analyzeAndSimulate(
     requestStatus = status
     requestResponseBody = body
     runtimeFailure = reason
+    serviceResponsesById.set(target.id, {
+      nodeId: target.id,
+      name: target.name,
+      status,
+      body,
+      executionMode: resolveNodeConfig(target).executionMode,
+    })
     failedNodeIds.add(target.id)
     steps.push({
       index: steps.length,
@@ -573,6 +680,22 @@ export function analyzeAndSimulate(
           )
           continue
         }
+        if (
+          getComponentArchetype(target.type) === 'database' &&
+          targetConfig.tenantIsolationMode !== undefined &&
+          targetConfig.tenantIsolationMode !== 'none' &&
+          !tenantId
+        ) {
+          rejectAtNode(
+            edge,
+            target,
+            stageForNode(target),
+            400,
+            `${target.name} requires a tenant ID because tenant isolation is enabled.`,
+            JSON.stringify({ error: 'Tenant ID required' }),
+          )
+          continue
+        }
 
         const blockedPath = (targetConfig.blockedPaths ?? '')
           .split(/\r?\n/)
@@ -653,7 +776,8 @@ export function analyzeAndSimulate(
 
         const isCache = CACHE_TYPES.has(target.type)
         const cacheMode = targetConfig.cacheMode ?? 'probabilistic'
-        const cacheRoll = stableHash(`${target.id}:${httpMethod}:${requestPath}`) % 100
+        const cacheRoll =
+          stableHash(`${target.id}:${tenantId}:${httpMethod}:${requestPath}`) % 100
         const cacheHit =
           isCache &&
           httpMethod === 'GET' &&
@@ -683,6 +807,13 @@ export function analyzeAndSimulate(
         if (cacheHit) {
           requestStatus = targetConfig.responseStatus ?? 200
           requestResponseBody = targetConfig.responseBody ?? '{"cached":true}'
+          serviceResponsesById.set(target.id, {
+            nodeId: target.id,
+            name: target.name,
+            status: requestStatus,
+            body: requestResponseBody,
+            executionMode: targetConfig.executionMode,
+          })
         } else if (
           target.type === 'service' ||
           getComponentArchetype(target.type) === 'compute' ||
@@ -690,7 +821,23 @@ export function analyzeAndSimulate(
           targetConfig.responseBody !== undefined
         ) {
           requestStatus = targetConfig.responseStatus ?? 200
-          requestResponseBody = targetConfig.responseBody ?? '{"ok":true}'
+          requestResponseBody =
+            targetConfig.responseBody ??
+            (interactionMode === 'http'
+              ? '{"ok":true}'
+              : JSON.stringify({
+                  accepted: true,
+                  type: interactionWorkLabel,
+                  target: interactionDestination,
+                  ...(tenantId ? { tenantId } : {}),
+                }))
+          serviceResponsesById.set(target.id, {
+            nodeId: target.id,
+            name: target.name,
+            status: requestStatus,
+            body: requestResponseBody,
+            executionMode: targetConfig.executionMode,
+          })
           if (requestStatus >= 400) {
             runtimeFailure = `${target.name} returned HTTP ${requestStatus}.`
           }
@@ -717,6 +864,52 @@ export function analyzeAndSimulate(
     frontier = nextFrontier
   }
 
+  const terminalServiceResponses = [...serviceResponsesById.values()].filter(
+    (response) =>
+      !requestEdges.some(
+        (edge) =>
+          edge.from === response.nodeId && serviceResponsesById.has(edge.to),
+      ),
+  )
+  if (terminalServiceResponses.length > 1) {
+    requestStatus = combinedResponseStatus(terminalServiceResponses)
+    requestResponseBody = serializeServiceResponses(terminalServiceResponses)
+  }
+  const isStreamingResponse = terminalServiceResponses.some(
+    (response) => response.status < 400 && response.executionMode === 'streaming',
+  )
+  const streamChunks = isStreamingResponse
+    ? splitResponseIntoChunks(requestResponseBody)
+    : []
+  const terminalResponsesById = new Map(
+    terminalServiceResponses.map((response) => [response.nodeId, response]),
+  )
+  const requestEdgesBySource = new Map<string, DesignEdge[]>()
+  for (const edge of requestEdges) {
+    const sourceEdges = requestEdgesBySource.get(edge.from) ?? []
+    sourceEdges.push(edge)
+    requestEdgesBySource.set(edge.from, sourceEdges)
+  }
+  const getResponsesDownstream = (startNodeId: string): ServiceResponseResult[] => {
+    const responses = new Map<string, ServiceResponseResult>()
+    const visited = new Set<string>()
+    const frontier = [startNodeId]
+    while (frontier.length > 0) {
+      const currentId = frontier.shift()
+      if (!currentId || visited.has(currentId)) continue
+      visited.add(currentId)
+      const response = terminalResponsesById.get(currentId)
+      if (response) {
+        responses.set(response.nodeId, response)
+        continue
+      }
+      for (const edge of requestEdgesBySource.get(currentId) ?? []) {
+        frontier.push(edge.to)
+      }
+    }
+    return [...responses.values()]
+  }
+
   // Return one real hop at a time, from the final processing tier back to the client.
   if (clients.length > 0 && requestEdges.length > 0) {
     const responseEdges = [...requestEdges]
@@ -732,20 +925,61 @@ export function analyzeAndSimulate(
       const responseFrom = nodeById.get(edge.to)
       const responseTo = nodeById.get(edge.from)
       if (!responseFrom || !responseTo) return
+      const edgeResponses = getResponsesDownstream(edge.to)
+      const edgeStatus =
+        edgeResponses.length > 0
+          ? combinedResponseStatus(edgeResponses)
+          : requestStatus
+      const edgeBody =
+        edgeResponses.length > 1
+          ? serializeServiceResponses(edgeResponses)
+          : edgeResponses[0]?.body ?? requestResponseBody
+      const edgeStreamSources = edgeResponses.filter(
+        (response) => response.status < 400 && response.executionMode === 'streaming',
+      )
+      const edgeIsStreaming = edgeStreamSources.length > 0
+      const edgeChunks = edgeIsStreaming ? splitResponseIntoChunks(edgeBody) : []
 
-      steps.push({
-        index: steps.length,
-        edgeIds: [edge.id],
-        responseEdgeIds: [edge.id],
-        responseReverseEdgeIds: [edge.id],
-        nodeIds: [edge.to, edge.from],
-        stage: 'response',
-        packetKind: 'response',
-        durationMs: 850,
-        description: clientIds.has(responseTo.id)
-          ? `${responseFrom.name} returns HTTP ${requestStatus} to ${responseTo.name}: ${requestResponseBody}`
-          : `${responseFrom.name} forwards the HTTP ${requestStatus} response to ${responseTo.name}.`,
-      })
+      if (edgeIsStreaming) {
+        edgeChunks.forEach((chunk, chunkIndex) => {
+          const chunkLabel = `chunk ${chunkIndex + 1}/${edgeChunks.length}`
+          const streamSourceNames = edgeStreamSources
+            .map((response) => response.name)
+            .join(', ')
+          const sourceDescription = edgeStreamSources.some(
+            (response) => response.nodeId === responseFrom.id,
+          )
+            ? `${responseFrom.name} streams`
+            : `${responseFrom.name} forwards a stream from ${streamSourceNames}`
+          steps.push({
+            index: steps.length,
+            edgeIds: [edge.id],
+            responseEdgeIds: [edge.id],
+            responseReverseEdgeIds: [edge.id],
+            nodeIds: [edge.to, edge.from],
+            stage: 'response',
+            packetKind: 'response',
+            durationMs: 320,
+            description: clientIds.has(responseTo.id)
+              ? `${sourceDescription} ${chunkLabel} to ${responseTo.name}: ${JSON.stringify(chunk)}`
+              : `${sourceDescription} ${chunkLabel} to ${responseTo.name}.`,
+          })
+        })
+      } else {
+        steps.push({
+          index: steps.length,
+          edgeIds: [edge.id],
+          responseEdgeIds: [edge.id],
+          responseReverseEdgeIds: [edge.id],
+          nodeIds: [edge.to, edge.from],
+          stage: 'response',
+          packetKind: 'response',
+          durationMs: 850,
+          description: clientIds.has(responseTo.id)
+            ? `${responseFrom.name} returns HTTP ${edgeStatus} to ${responseTo.name}: ${edgeBody}`
+            : `${responseFrom.name} forwards the HTTP ${edgeStatus} response to ${responseTo.name}.`,
+        })
+      }
     })
   }
 
@@ -829,8 +1063,8 @@ export function analyzeAndSimulate(
             (isPushToClient
               ? `${source.name} pushes an unsolicited update to ${target.name}.`
               : target.type === 'worker'
-                ? `${target.name} consumes asynchronous work from ${source.name} and processes the job.`
-                : `${source.name} delivers asynchronous work to ${target.name}.`),
+                ? `${target.name} consumes the asynchronous ${interactionWorkLabel} from ${source.name} and processes it.`
+                : `${source.name} delivers the asynchronous ${interactionWorkLabel} to ${target.name}${tenantId ? ` for tenant ${tenantId}` : ''}.`),
         })
         if (firstVisit && !failure && target.type !== 'client') {
           nextAsyncFrontier.push(target.id)
@@ -1329,6 +1563,9 @@ export function analyzeAndSimulate(
     clients.length === 0
       ? edges.length > 0
       : explicitClientReturnEdges.length > 0 || clientRequestEdges.length > 0
+  const hasClientOutboundPath = clients.some((client) =>
+    (outgoing.get(client.id) ?? []).some((edge) => nodeById.has(edge.to)),
+  )
 
   const returnChannels = clientReturnEdges
     .map((e) => {
@@ -1337,7 +1574,10 @@ export function analyzeAndSimulate(
           ? (nodeById.get(e.to)?.name ?? 'Backend')
           : (nodeById.get(e.from)?.name ?? 'Backend')
       const edgeLabel = e.label?.trim() || 'Response'
-      return `${fromName} (${edgeLabel})`
+      return interactionMode === 'http' ||
+        /websocket|wss|stream|sse|push|notify/i.test(edgeLabel)
+        ? `${fromName} (${edgeLabel})`
+        : fromName
     })
     .slice(0, 3)
 
@@ -1346,21 +1586,36 @@ export function analyzeAndSimulate(
     clientDeviceOutput =
       'No Client Device node on the canvas — add one and connect it to an entry point to observe request and response flow.'
   } else if (runtimeFailure) {
-    clientDeviceOutput = `Request failed with HTTP ${requestStatus}: ${runtimeFailure} Response body: ${requestResponseBody}`
+    const operationName =
+      interactionWorkLabel === 'chat message'
+        ? 'Chat message'
+        : interactionWorkLabel === 'event'
+          ? 'Event'
+          : 'Request'
+    clientDeviceOutput = `${operationName} failed with HTTP ${requestStatus}: ${runtimeFailure} Response body: ${requestResponseBody}`
   } else if (edges.length === 0) {
     clientDeviceOutput =
       'Client Device is unconnected — connect it to DNS, an edge service, or an API entry point. Normal responses return over the request path.'
+  } else if (interactionMode !== 'http' && !hasClientOutboundPath) {
+    clientDeviceOutput = `No path leaves the Client Device yet. Connect it to an entry point to send this ${interactionWorkLabel}.`
   } else if (!hasClientReturnPath) {
     clientDeviceOutput =
       'No request path leaves the Client Device yet. Connect it to DNS, an edge service, or an API entry point to start the request flow.'
   } else if (bottleneckCount > 0) {
     clientDeviceOutput = `Degraded response via ${returnChannels.join(', ')}: device sees intermittent HTTP 503 / timeout spikes (p95 ${p95LatencyMs}ms, goodput ${effectiveThroughputRps.toLocaleString()}/${trafficRps.toLocaleString()} rps) until overloaded tiers are scaled.`
+  } else if (isStreamingResponse) {
+    const streamSources = terminalServiceResponses
+      .filter((response) => response.executionMode === 'streaming')
+      .map((response) => response.name)
+    clientDeviceOutput = `Streaming HTTP ${requestStatus} response from ${streamSources.join(', ')} via ${returnChannels.join(', ')}: ${streamChunks.length} chunks are delivered over the response path at ~${estimatedLatencyMs}ms p50 (${p95LatencyMs}ms p95).`
   } else if (
     clientReturnEdges.some((e) =>
       /wss|websocket|ws|stream|sse|token|live|push|notify/.test(e.label.toLowerCase()),
     )
   ) {
     clientDeviceOutput = `Live output via ${returnChannels.join(', ')}: client device receives real-time pushed events / streamed updates at ~${estimatedLatencyMs}ms p50 (${p95LatencyMs}ms p95)${hasCache || hasCdn ? ` with ${cacheHitRatePct}% edge/cache offload` : ''}.`
+  } else if (interactionMode !== 'http') {
+    clientDeviceOutput = `${interactionWorkLabel === 'chat message' ? 'Chat message' : 'Event'} accepted for ${interactionDestination}${tenantId ? ` (tenant ${tenantId})` : ''}; it traverses the connected architecture at ~${estimatedLatencyMs}ms p50 (${p95LatencyMs}ms p95).${hasClientReturnPath ? ` Response path: ${returnChannels.join(', ')}.` : ' No response channel is configured; asynchronous processing still runs.'}`
   } else {
     clientDeviceOutput = `Healthy response via ${returnChannels.join(', ')}: HTTP ${requestStatus} ${requestResponseBody} travels back over the request connection in ~${estimatedLatencyMs}ms p50 (${p95LatencyMs}ms p95)${hasCache || hasCdn ? `, ${cacheHitRatePct}% served fast from cache/CDN` : ''}.`
   }

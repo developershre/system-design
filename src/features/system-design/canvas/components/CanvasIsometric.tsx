@@ -34,6 +34,7 @@ interface CanvasIsometricProps {
   selection: Selection
   multiSelectedIds: string[]
   onSelect: (selection: Selection) => void
+  onOpenInspector: () => void
   onToggleMultiSelect: (nodeId: string) => void
   onClearMultiSelect: () => void
   onCreateGroupFromSelection: () => void
@@ -228,6 +229,7 @@ export function CanvasIsometric({
   selection,
   multiSelectedIds,
   onSelect,
+  onOpenInspector,
   onToggleMultiSelect,
   onClearMultiSelect,
   onCreateGroupFromSelection,
@@ -283,6 +285,7 @@ export function CanvasIsometric({
   const [snapToGrid, setSnapToGrid] = useState(true)
   const [isDragOver, setIsDragOver] = useState(false)
   const hasCenteredInitialRef = useRef(false)
+  const lastCenterRequestRef = useRef<typeof centerRequest>(null)
 
   useLayoutEffect(() => {
     const svg = connectionSvgRef.current
@@ -436,7 +439,8 @@ export function CanvasIsometric({
 
   // Respond to external center requests (e.g. from Inspector)
   useEffect(() => {
-    if (!centerRequest) return
+    if (!centerRequest || centerRequest === lastCenterRequestRef.current) return
+    lastCenterRequestRef.current = centerRequest
     centerBoardOrNode(centerRequest.nodeId)
   }, [centerRequest, centerBoardOrNode])
 
@@ -1564,6 +1568,7 @@ export function CanvasIsometric({
                   onDoubleClick={(e) => {
                     e.stopPropagation()
                     centerBoardOrNode(node.id)
+                    onOpenInspector()
                   }}
                   onPointerDown={(e) => handleNodePointerDown(e, node)}
                   onPointerMove={handleNodePointerMove}
@@ -1575,7 +1580,7 @@ export function CanvasIsometric({
                   title={
                     telemetry && telemetry.health !== 'healthy'
                       ? `${node.name}: ${telemetry.reason}`
-                      : `${node.desc || node.name} (Double-click to center)`
+                      : `${node.desc || node.name} (Double-click to inspect and center)`
                   }
                   className={cn(
                     'group pointer-events-auto absolute cursor-grab touch-none transition-transform active:cursor-grabbing',

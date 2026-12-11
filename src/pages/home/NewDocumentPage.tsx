@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
   BookOpen,
@@ -97,7 +97,6 @@ const PROMPT_CHIPS = [
  * Swiss Bento New Document Studio & Sample Blueprints gallery.
  */
 export function NewDocumentPage() {
-  const navigate = useNavigate()
   const {
     allFiles,
     isGenerating,
@@ -642,12 +641,6 @@ export function NewDocumentPage() {
                       onInspect={() => setInspectedSample(starter)}
                       onOpenStudio={() =>
                         createSampleAndOpen(starter.id, sampleDetailLevel, starter.defaultRps)
-                      }
-                      onOpenPairedProblem={(problemId) =>
-                        void navigate({
-                          to: '/editor',
-                          search: { problem: problemId, mode: 'starter' },
-                        })
                       }
                     >
                       <Card className="academy-hover-card h-full">

@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
   Box,
   CheckCircle2,
   Circle,
-  Code2,
   Eye,
   Plus,
   Search,
@@ -53,7 +52,6 @@ const SAMPLE_CATEGORIES: Array<'All' | SampleCategory> = [
  * Dedicated System Design Blueprints & Architecture Questions page (`/system-design`).
  */
 export function SystemDesignCatalogPage() {
-  const navigate = useNavigate()
   const {
     completedLessonIds,
     toggleLessonComplete,
@@ -239,12 +237,6 @@ export function SystemDesignCatalogPage() {
                     onInspect={() => setInspectedSample(starter)}
                     onOpenStudio={() => openArchLab(starter.id, starter.defaultRps)}
                     onToggleComplete={() => toggleLessonComplete(key)}
-                    onOpenPairedProblem={(problemId) =>
-                      void navigate({
-                        to: '/editor',
-                        search: { problem: problemId, mode: 'starter' },
-                      })
-                    }
                   >
                     <Card className="academy-hover-card h-full">
                       <CardHeader>
@@ -311,24 +303,6 @@ export function SystemDesignCatalogPage() {
                           </div>
                         )}
 
-                        {starter.pairedProblemId && starter.pairedProblemTitle && (
-                          <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-1.5 text-[11px]">
-                            <span className="min-w-0 text-muted-foreground">
-                              Related DSA:{' '}
-                              <span className="font-medium text-foreground">
-                                {starter.pairedProblemTitle}
-                              </span>
-                            </span>
-                            <Link
-                              to="/editor"
-                              search={{ problem: starter.pairedProblemId, mode: 'starter' }}
-                              className="inline-flex shrink-0 items-center gap-1 font-semibold text-foreground hover:underline"
-                            >
-                              <Code2 className="size-3" aria-hidden="true" />
-                              Code Lab
-                            </Link>
-                          </div>
-                        )}
                       </CardContent>
 
                       <CardFooter className="mt-auto justify-between gap-2 border-t border-border py-3">

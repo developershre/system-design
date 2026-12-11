@@ -44,9 +44,6 @@ export interface StarterPromptIdea {
   tags: string[]
   defaultRps: number
   prompt: string
-  pairedProblemId?: string
-  pairedProblemTitle?: string
-  pairedProblemWhy?: string
 }
 
 export const STARTER_PROMPTS: StarterPromptIdea[] = [
@@ -57,9 +54,6 @@ export const STARTER_PROMPTS: StarterPromptIdea[] = [
     tagline: 'Ranked timelines with Redis fan-out cache, queues, and live WebSocket alerts.',
     tags: ['CDN', 'Gateway', 'Redis Cache', 'WebSocket', 'SQL'],
     defaultRps: 15000,
-    pairedProblemId: 'leetcode-lru-cache',
-    pairedProblemTitle: 'LeetCode 146 · LRU Cache',
-    pairedProblemWhy: 'Hot home-timeline entries stay in RAM via O(1) LRU eviction.',
     prompt:
       'A social media news feed where users post text and photos, follow creators, receive ranked home timelines in real time, search posts, and get push notifications.',
   },
@@ -70,9 +64,6 @@ export const STARTER_PROMPTS: StarterPromptIdea[] = [
     tagline: 'Edge gateway throttling abusive spikes with Redis counters, rules, and 429 fast-fail responses.',
     tags: ['API Gateway', 'Rate Limiter', 'Redis Cache', 'Service', 'Alerts'],
     defaultRps: 20000,
-    pairedProblemId: 'leetcode-sliding-window-maximum',
-    pairedProblemTitle: 'LeetCode 239 · Sliding Window Maximum',
-    pairedProblemWhy: 'Sliding-window timestamp queues enforce exact req/sec ceilings per API key.',
     prompt:
       'A distributed API Gateway and rate limiter using Redis sliding-window counters, auth verification, protected backend microservices, and immediate HTTP 200 or 429 responses back to client apps.',
   },
@@ -83,9 +74,6 @@ export const STARTER_PROMPTS: StarterPromptIdea[] = [
     tagline: 'Multi-tier AWS cloud stack with CloudFront, EKS pods, Lambda workers, RDS, and S3.',
     tags: ['CloudFront', 'EKS', 'Lambda', 'SQS/SNS', 'RDS', 'S3'],
     defaultRps: 25000,
-    pairedProblemId: 'leetcode-word-ladder',
-    pairedProblemTitle: 'LeetCode 127 · Word Ladder',
-    pairedProblemWhy: 'Service mesh routing & dependency reachability traverse directed service graphs.',
     prompt:
       'A scalable AWS cloud platform using CloudFront, API Gateway, AWS Lambda functions, Kubernetes EKS clusters running Docker containers, SQS/SNS queues, RDS, DynamoDB, and S3 buckets inside a VPC.',
   },
@@ -96,9 +84,6 @@ export const STARTER_PROMPTS: StarterPromptIdea[] = [
     tagline: 'Webhook & cron triggered workflows orchestrated with an LLM agent and CRM sync.',
     tags: ['Webhook', 'n8n', 'AI Agent', 'S3', 'Alerts'],
     defaultRps: 2500,
-    pairedProblemId: 'leetcode-valid-parentheses',
-    pairedProblemTitle: 'LeetCode 20 · Valid Parentheses',
-    pairedProblemWhy: 'Expression evaluators & workflow step parsers validate nested blocks with stacks.',
     prompt:
       'An n8n workflow automation platform triggered by webhooks and cron schedules that invokes an AI LLM agent, enriches customer records in a database, stores files in S3, and sends Slack/email notifications.',
   },
@@ -109,9 +94,6 @@ export const STARTER_PROMPTS: StarterPromptIdea[] = [
     tagline: 'High-traffic marketplace with search, checkout, payment gateway, and async fulfillment.',
     tags: ['Gateway', 'Payments', 'Cache', 'Search', 'Postgres'],
     defaultRps: 12000,
-    pairedProblemId: 'leetcode-two-sum',
-    pairedProblemTitle: 'LeetCode 1 · Two Sum',
-    pairedProblemWhy: 'O(1) hash lookups drive cart matching, SKU dedupe, and coupon application.',
     prompt:
       'A high-traffic e-commerce marketplace with storefront search, cart & checkout, Stripe/UPI payments, inventory reservations, async order fulfillment webhooks, and seller analytics.',
   },
@@ -122,9 +104,6 @@ export const STARTER_PROMPTS: StarterPromptIdea[] = [
     tagline: 'Document ingestion pipeline, vector k-NN retrieval, and SSE-streamed cited answers.',
     tags: ['AI Agent', 'Vector DB', 'Search', 'S3', 'SSE Stream'],
     defaultRps: 4000,
-    pairedProblemId: 'leetcode-kth-smallest-element-in-a-bst',
-    pairedProblemTitle: 'LeetCode 230 · Kth Smallest Element in a BST',
-    pairedProblemWhy: 'Tree-based metadata and vector indexes speed up ordered lookup and filtering.',
     prompt:
       'An AI document copilot where teams upload PDFs, trigger ingestion pipelines, index embeddings for hybrid search, stream LLM answers with citations, and audit usage metrics.',
   },
@@ -135,9 +114,6 @@ export const STARTER_PROMPTS: StarterPromptIdea[] = [
     tagline: 'Double-entry SQL ledger, card/UPI charges, immutable audit logs, and instant receipts.',
     tags: ['Payments', 'Postgres', 'Audit Log', 'Queue', 'Alerts'],
     defaultRps: 8000,
-    pairedProblemId: 'leetcode-binary-search',
-    pairedProblemTitle: 'LeetCode 704 · Binary Search',
-    pairedProblemWhy: 'Time-indexed ledger audits and B-Tree SQL scans rely on O(log n) binary search.',
     prompt:
       'A real-time FinTech payment and double-entry ledger API handling Stripe/UPI charges, idempotent webhooks, fraud verification, ACID Postgres persistence, immutable audit log compliance, and instant receipt push notifications.',
   },
@@ -148,9 +124,6 @@ export const STARTER_PROMPTS: StarterPromptIdea[] = [
     tagline: 'Chunked media upload, async worker transcoding, CloudFront HLS delivery, and cache.',
     tags: ['CloudFront', 'Workers', 'Queue', 'S3', 'Edge CDN'],
     defaultRps: 30000,
-    pairedProblemId: 'leetcode-sliding-window-maximum',
-    pairedProblemTitle: 'LeetCode 239 · Sliding Window Maximum',
-    pairedProblemWhy: 'Chunk playback buffers and edge bandwidth gates run on FIFO window queues.',
     prompt:
       'A global live and on-demand video streaming platform using CloudFront edge delivery, creator video uploads to S3, async queue transcoding workers, playback metadata cache, and adaptive HLS streaming back to viewer devices.',
   },
@@ -161,9 +134,6 @@ export const STARTER_PROMPTS: StarterPromptIdea[] = [
     tagline: 'Multiplayer CRDT board powered by persistent WebSockets, Redis pub/sub, and Postgres.',
     tags: ['WebSocket', 'Redis', 'Compute', 'Postgres', 'WSS Push'],
     defaultRps: 10000,
-    pairedProblemId: 'leetcode-reverse-linked-list',
-    pairedProblemTitle: 'LeetCode 206 · Reverse Linked List',
-    pairedProblemWhy: 'Ordered operation logs & undo stacks chain edits as linked node sequences.',
     prompt:
       'A multiplayer real-time collaborative whiteboard and document app using WebSocket hubs, Redis pub/sub state sync, CRDT compute servers, persistent Postgres snapshots, and sub-50ms live cursor broadcasts to connected clients.',
   },

@@ -150,11 +150,21 @@ export type TlsTerminationMode = 'edge_tls' | 'passthrough_mtls' | 'none'
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 export type RateLimitAlgorithm = 'token_bucket' | 'sliding_window' | 'fixed_window'
 export type CacheMode = 'probabilistic' | 'always_hit' | 'always_miss'
+export type ClientInteractionMode = 'http' | 'chat_message' | 'publish_event'
+export type TenantIsolationMode =
+  | 'none'
+  | 'shared_rows'
+  | 'schema_per_tenant'
+  | 'database_per_tenant'
 
 export interface ComponentRuntimeConfig {
   enabled?: boolean
   ipAddress?: string
   listenPort?: number
+  interactionMode?: ClientInteractionMode
+  interactionTarget?: string
+  interactionPayload?: string
+  tenantId?: string
   httpMethod?: HttpMethod
   requestUrl?: string
   requestBody?: string
@@ -196,6 +206,7 @@ export interface ComponentRuntimeConfig {
   tlsTermination?: TlsTerminationMode
   compressionEnabled?: boolean
   replicationMode?: ReplicationMode
+  tenantIsolationMode?: TenantIsolationMode
   consistencyMode?: ConsistencyMode
   shardCount?: number
   shardKeyStrategy?: ShardKeyStrategy

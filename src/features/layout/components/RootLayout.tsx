@@ -1,5 +1,5 @@
 import { Link, Outlet } from '@tanstack/react-router'
-import { ArrowRight, BookOpen, Box, Code2 } from 'lucide-react'
+import { ArrowRight, BookOpen, Box } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -51,10 +51,6 @@ export function NotFoundPage() {
             <Link to="/system-design" className={cn(buttonVariants({ variant: 'outline', className: 'gap-1.5' }))}>
               <BookOpen className="size-3.5" />
               System Design
-            </Link>
-            <Link to="/dsa" className={cn(buttonVariants({ variant: 'outline', className: 'gap-1.5' }))}>
-              <Code2 className="size-3.5" />
-              DSA Questions
             </Link>
             <Link to="/studio" className={cn(buttonVariants({ variant: 'ghost', className: 'gap-1.5' }))}>
               <Box className="size-3.5" />

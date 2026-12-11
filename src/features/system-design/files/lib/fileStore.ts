@@ -222,17 +222,15 @@ export function loadFileSystem(): WorkspaceFileIndex {
           files.push(file)
         }
 
-        if (files.length > 0) {
-          const activeFileId =
-            typeof parsed.activeFileId === 'string' && seenFileIds.has(parsed.activeFileId)
-              ? parsed.activeFileId
-              : files[0].id
-          return {
-            version: 1,
-            activeFileId,
-            folders,
-            files,
-          }
+        const activeFileId =
+          typeof parsed.activeFileId === 'string' && seenFileIds.has(parsed.activeFileId)
+            ? parsed.activeFileId
+            : files[0]?.id ?? ''
+        return {
+          version: 1,
+          activeFileId,
+          folders,
+          files,
         }
       }
     }
@@ -262,12 +260,11 @@ export function loadFileSystem(): WorkspaceFileIndex {
     // Ignore legacy storage read failures
   }
 
-  const initialFile = createArchitectureFile({ name: 'Main Architecture' })
   return {
     version: 1,
-    activeFileId: initialFile.id,
+    activeFileId: '',
     folders: [],
-    files: [initialFile],
+    files: [],
   }
 }
 

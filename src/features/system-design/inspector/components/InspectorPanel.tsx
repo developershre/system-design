@@ -171,9 +171,9 @@ export function InspectorPanel({
       <SheetContent
         side="right"
         showOverlay={false}
-        className="top-13 flex h-[calc(100dvh-3.25rem)] w-80 flex-col border-l border-border bg-card/95 p-0 backdrop-blur-md sm:max-w-xs"
+        className="top-13 flex h-[calc(100dvh-3.25rem)] w-[min(32rem,calc(100vw-1rem))] flex-col border-l border-border bg-card/95 p-0 backdrop-blur-md sm:max-w-lg"
       >
-        <SheetHeader className="shrink-0 border-b border-border px-4 py-3">
+        <SheetHeader className="sticky top-0 z-10 shrink-0 border-b border-border bg-card/95 px-5 py-4 backdrop-blur-md">
           <div className="flex items-center gap-2 pr-6">
             <SheetTitle className="text-xs font-semibold tracking-wider uppercase">
               {selectedNode
@@ -191,6 +191,14 @@ export function InspectorPanel({
                   className="size-3.5"
                 />
                 {MODULE_MAP[selectedNode.type].label}
+              </Badge>
+            )}
+            {selectedNode && nodeTelemetry && (
+              <Badge
+                variant={nodeTelemetry.health === "bottleneck" ? "destructive" : nodeTelemetry.health === "warn" ? "secondary" : "outline"}
+                className="capitalize text-[10px]"
+              >
+                {nodeTelemetry.health === "bottleneck" ? "Bottleneck" : nodeTelemetry.health === "warn" ? "At risk" : "Healthy"}
               </Badge>
             )}
             {selectedGroup && (
@@ -341,6 +349,34 @@ export function InspectorPanel({
                   }
                   onSendRequest={onSendRequest}
                 />
+
+                {selectedNode.type === "client" && (
+                  <div
+                    className="space-y-1.5 rounded-lg border border-border/70 bg-muted/25 p-3"
+                    aria-live="polite"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-foreground">
+                        Current scenario result
+                      </span>
+                      <Badge
+                        variant={
+                          simulation.overallStatus === "healthy"
+                            ? "outline"
+                            : simulation.overallStatus === "degraded"
+                              ? "secondary"
+                              : "destructive"
+                        }
+                        className="capitalize text-[9px]"
+                      >
+                        {simulation.overallStatus}
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-foreground/90">
+                      {simulation.clientDeviceOutput}
+                    </p>
+                  </div>
+                )}
 
                 <div className="space-y-1.5">
                   <span className="text-xs font-medium text-foreground">

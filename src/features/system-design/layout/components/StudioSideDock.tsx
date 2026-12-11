@@ -4,7 +4,6 @@ import {
   Blocks,
   BookOpen,
   Box,
-  Code2,
   Download,
   FilePlus2,
   FolderTree,
@@ -77,7 +76,7 @@ interface StudioSideDockProps {
   isDark: boolean;
   onToggleTheme: () => void;
   onNavigate: (
-    to: "/" | "/system-design" | "/dsa" | "/editor" | "/new",
+    to: "/" | "/system-design" | "/new",
   ) => void;
 }
 
@@ -347,44 +346,6 @@ export function StudioSideDock({
                       aria-hidden="true"
                     />
                     System Design Blueprints
-                  </span>
-                  <ArrowUpRight
-                    className="size-3.5 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => runFromMenu(() => onNavigate("/dsa"))}
-                  className="h-8 justify-between px-2.5 text-xs"
-                >
-                  <span className="flex items-center gap-2">
-                    <Code2
-                      className="size-3.5 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    DSA Questions
-                  </span>
-                  <ArrowUpRight
-                    className="size-3.5 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => runFromMenu(() => onNavigate("/editor"))}
-                  className="h-8 justify-between px-2.5 text-xs"
-                >
-                  <span className="flex items-center gap-2">
-                    <Code2
-                      className="size-3.5 text-primary"
-                      aria-hidden="true"
-                    />
-                    Code Lab Visualizer
                   </span>
                   <ArrowUpRight
                     className="size-3.5 text-muted-foreground"

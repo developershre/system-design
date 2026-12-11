@@ -6,10 +6,8 @@ import { useWorkspace } from '@/features/system-design/workspace/WorkspaceContex
 import { cn } from 'cn'
 
 const NAV_LINKS = [
-  { to: '/', label: 'Dashboard' },
+  { to: '/dashboard', label: 'Dashboard' },
   { to: '/system-design', label: 'System Design' },
-  { to: '/dsa', label: 'DSA' },
-  { to: '/editor', label: 'Code Lab' },
   { to: '/studio', label: 'Studio' },
 ] as const
 
@@ -33,10 +31,10 @@ export function AppTopNav() {
       </a>
 
       <div className="mx-auto flex h-15 w-full max-w-[90rem] items-center justify-between gap-3 px-4 md:px-8">
-        {/* Academy Brand (links back to Dashboard) */}
+        {/* Academy Brand (links back to the landing page) */}
         <Link
           to="/"
-          aria-label="SysDSA Academy — Dashboard"
+          aria-label="System Design Studio — Home"
           className="group flex shrink-0 items-center gap-2.5 text-left transition-opacity hover:opacity-90"
         >
           <div className="flex size-8.5 shrink-0 items-center justify-center rounded-xl border border-border bg-card p-0.5 shadow-2xs transition-transform group-hover:scale-[1.03]">
@@ -44,10 +42,10 @@ export function AppTopNav() {
           </div>
           <div className="flex flex-col leading-none">
             <span className="text-sm font-bold tracking-tight text-foreground">
-              SysDSA Academy
+              System Design Studio
             </span>
             <span className="mt-0.5 hidden font-mono text-[10px] tracking-wide text-muted-foreground sm:block">
-              SYSTEMS &amp; ALGORITHMS
+              SYSTEM ARCHITECTURE
             </span>
           </div>
         </Link>

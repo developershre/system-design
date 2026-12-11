@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" fill="none">
+  <defs>
+    <linearGradient id="frame" x1="120" y1="30" x2="1320" y2="860" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#17243B"/>
+      <stop offset="1" stop-color="#090F1D"/>
+    </linearGradient>
+    <linearGradient id="canvas" x1="340" y1="160" x2="1180" y2="780" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#101D31"/>
+      <stop offset="1" stop-color="#0B1424"/>
+    </linearGradient>
+    <linearGradient id="node" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#20324A"/>
+      <stop offset="1" stop-color="#142237"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(680 410 -350 580 800 420)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1D7180" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#101827" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" stroke="#71839B" stroke-opacity=".11"/>
+    </pattern>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#020617" flood-opacity=".4"/>
+    </filter>
+  </defs>
+  <rect width="1440" height="900" rx="34" fill="#060B14"/>
+  <rect x="14" y="14" width="1412" height="872" rx="26" fill="url(#frame)" stroke="#35435A"/>
+  <path d="M40 14h1360a26 26 0 0 1 26 26v52H14V40a26 26 0 0 1 26-26Z" fill="#121D2E"/>
+  <circle cx="48" cy="53" r="7" fill="#FB7185"/>
+  <circle cx="73" cy="53" r="7" fill="#FBBF24"/>
+  <circle cx="98" cy="53" r="7" fill="#34D399"/>
+  <rect x="132" y="35" width="37" height="37" rx="11" fill="#153B44"/>
+  <path d="M143 55h15m-7.5-8v16" stroke="#5EEAD4" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="182" y="51" fill="#F1F5F9" font-family="Inter,Arial,sans-serif" font-size="16" font-weight="700">System Design Studio</text>
+  <text x="182" y="68" fill="#8292A8" font-family="Inter,Arial,sans-serif" font-size="10">Workspace / Real-time Messaging</text>
+  <rect x="1045" y="34" width="118" height="38" rx="11" fill="#17283B" stroke="#2B4056"/>
+  <circle cx="1065" cy="53" r="5" fill="#34D399"/>
+  <text x="1077" y="57" fill="#B5C4D5" font-family="Inter,Arial,sans-serif" font-size="11">All systems normal</text>
+  <rect x="1177" y="34" width="104" height="38" rx="11" fill="#1C3340" stroke="#2C6A69"/>
+  <path d="m1194 53 5 5 10-11" stroke="#5EEAD4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="1215" y="57" fill="#D1FAE5" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600">Simulate</text>
+  <circle cx="1327" cy="53" r="18" fill="#24344A"/>
+  <text x="1320" y="57" fill="#DCE6F2" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700">DS</text>
+  <rect x="14" y="92" width="180" height="778" fill="#101A2A"/>
+  <path d="M194 92v778" stroke="#2A374A"/>
+  <text x="37" y="127" fill="#7D8DA3" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">COMPONENTS</text>
+  <rect x="28" y="146" width="151" height="40" rx="10" fill="#18283A" stroke="#2B4056"/>
+  <circle cx="50" cy="166" r="10" fill="#113A47"/>
+  <path d="M46 166h8m-4-4v8" stroke="#5EEAD4" stroke-width="1.6" stroke-linecap="round"/>
+  <text x="69" y="170" fill="#DCE6F2" font-family="Inter,Arial,sans-serif" font-size="11">API Gateway</text>
+  <rect x="28" y="194" width="151" height="40" rx="10" fill="#131F30"/>
+  <circle cx="50" cy="214" r="10" fill="#1B2F54"/>
+  <path d="M46 214h8m-4-4v8" stroke="#93C5FD" stroke-width="1.6" stroke-linecap="round"/>
+  <text x="69" y="218" fill="#AEBBCD" font-family="Inter,Arial,sans-serif" font-size="11">Microservice</text>
+  <rect x="28" y="242" width="151" height="40" rx="10" fill="#131F30"/>
+  <circle cx="50" cy="262" r="10" fill="#3B2A50"/>
+  <path d="M46 262h8m-4-4v8" stroke="#D8B4FE" stroke-width="1.6" stroke-linecap="round"/>
+  <text x="69" y="266" fill="#AEBBCD" font-family="Inter,Arial,sans-serif" font-size="11">Cache</text>
+  <rect x="28" y="290" width="151" height="40" rx="10" fill="#131F30"/>
+  <circle cx="50" cy="310" r="10" fill="#3D3020"/>
+  <path d="M45 310h10m-8-3h6m-6 6h6" stroke="#FCD34D" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="69" y="314" fill="#AEBBCD" font-family="Inter,Arial,sans-serif" font-size="11">Database</text>
+  <text x="37" y="373" fill="#7D8DA3" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5">LAYERS</text>
+  <rect x="29" y="390" width="8" height="8" rx="2" fill="#34D399"/>
+  <text x="47" y="398" fill="#AEBBCD" font-family="Inter,Arial,sans-serif" font-size="11">Edge</text>
+  <rect x="29" y="418" width="8" height="8" rx="2" fill="#60A5FA"/>
+  <text x="47" y="426" fill="#AEBBCD" font-family="Inter,Arial,sans-serif" font-size="11">Application</text>
+  <rect x="29" y="446" width="8" height="8" rx="2" fill="#C084FC"/>
+  <text x="47" y="454" fill="#AEBBCD" font-family="Inter,Arial,sans-serif" font-size="11">Data</text>
+  <rect x="194" y="92" width="1232" height="778" fill="url(#canvas)"/>
+  <rect x="194" y="92" width="1232" height="778" fill="url(#grid)"/>
+  <rect x="194" y="92" width="1232" height="778" fill="url(#glow)"/>
+  <rect x="225" y="116" width="185" height="32" rx="9" fill="#142338" stroke="#2B4056"/>
+  <circle cx="242" cy="132" r="4" fill="#34D399"/>
+  <text x="255" y="136" fill="#D1DCE9" font-family="Inter,Arial,sans-serif" font-size="10" font-weight="600">REAL-TIME MESSAGING</text>
+  <text x="1300" y="136" fill="#74849A" font-family="Inter,Arial,sans-serif" font-size="10">2D CANVAS</text>
+  <path d="M383 469C426 469 421 335 465 335M649 335h58M895 335c44 0 20 134 63 134M649 355c46 0 19 114 58 114M833 497h60m-428-28h58" stroke="#5EEAD4" stroke-opacity=".7" stroke-width="3"/>
+  <path d="M383 469C426 469 421 335 465 335M649 335h58M895 335c44 0 20 134 63 134" stroke="#5EEAD4" stroke-opacity=".28" stroke-width="9"/>
+  <circle cx="419" cy="432" r="5" fill="#99F6E4"/>
+  <circle cx="681" cy="335" r="5" fill="#99F6E4"/>
+  <circle cx="928" cy="421" r="5" fill="#99F6E4"/>
+  <g filter="url(#shadow)">
+    <rect x="245" y="429" width="138" height="80" rx="15" fill="url(#node)" stroke="#416274"/>
+    <circle cx="270" cy="454" r="12" fill="#123D49"/>
+    <path d="M265 454h10m-5-5v10" stroke="#5EEAD4" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="291" y="457" fill="#F1F5F9" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700">Mobile App</text>
+    <text x="265" y="485" fill="#8FA2B9" font-family="Inter,Arial,sans-serif" font-size="10">WebSocket client</text>
+    <rect x="465" y="295" width="184" height="80" rx="15" fill="url(#node)" stroke="#3C6A77"/>
+    <circle cx="491" cy="320" r="12" fill="#123D49"/>
+    <path d="M486 320h10m-5-5v10" stroke="#5EEAD4" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="512" y="323" fill="#F1F5F9" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700">API Gateway</text>
+    <text x="485" y="351" fill="#8FA2B9" font-family="Inter,Arial,sans-serif" font-size="10">Auth · rate limiting</text>
+    <rect x="707" y="295" width="188" height="80" rx="15" fill="#1D2D48" stroke="#5279AE"/>
+    <circle cx="733" cy="320" r="12" fill="#1C355B"/>
+    <path d="M728 320h10m-5-5v10" stroke="#93C5FD" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="754" y="323" fill="#F1F5F9" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700">Chat Service</text>
+    <text x="727" y="351" fill="#8FA2B9" font-family="Inter,Arial,sans-serif" font-size="10">Message routing · fan-out</text>
+    <rect x="963" y="429" width="160" height="80" rx="15" fill="#2A2140" stroke="#70569C"/>
+    <circle cx="989" cy="454" r="12" fill="#3F2B61"/>
+    <path d="M984 454h10m-5-5v10" stroke="#D8B4FE" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="1010" y="457" fill="#F1F5F9" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700">Redis Cache</text>
+    <text x="983" y="485" fill="#B5A5CC" font-family="Inter,Arial,sans-serif" font-size="10">Presence · sessions</text>
+    <rect x="707" y="455" width="188" height="80" rx="15" fill="#202B43" stroke="#536A9B"/>
+    <circle cx="733" cy="480" r="12" fill="#293B65"/>
+    <path d="M728 480h10m-5-5v10" stroke="#A5B4FC" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="754" y="483" fill="#F1F5F9" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700">Message Queue</text>
+    <text x="727" y="511" fill="#8FA2B9" font-family="Inter,Arial,sans-serif" font-size="10">Durable event delivery</text>
+    <rect x="963" y="455" width="160" height="80" rx="15" fill="#3A2D20" stroke="#8A6D3B"/>
+    <circle cx="989" cy="480" r="12" fill="#58421E"/>
+    <path d="M984 480h10m-5-5v10" stroke="#FCD34D" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="1010" y="483" fill="#F1F5F9" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700">PostgreSQL</text>
+    <text x="983" y="511" fill="#C3AD82" font-family="Inter,Arial,sans-serif" font-size="10">Message history</text>
+  </g>
+  <rect x="1160" y="170" width="232" height="408" rx="17" fill="#101B2B" stroke="#304058"/>
+  <text x="1182" y="201" fill="#E5EDF6" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700">Module inspector</text>
+  <rect x="1182" y="219" width="40" height="40" rx="12" fill="#1B3552"/>
+  <path d="M1194 239h16m-8-8v16" stroke="#93C5FD" stroke-width="2" stroke-linecap="round"/>
+  <text x="1233" y="236" fill="#E5EDF6" font-family="Inter,Arial,sans-serif" font-size="12" font-weight="700">Chat Service</text>
+  <text x="1233" y="252" fill="#8394AA" font-family="Inter,Arial,sans-serif" font-size="9">APPLICATION MODULE</text>
+  <path d="M1182 279h188" stroke="#2A384C"/>
+  <text x="1182" y="304" fill="#7F90A6" font-family="Inter,Arial,sans-serif" font-size="9" font-weight="700" letter-spacing="1">LIVE METRICS</text>
+  <text x="1182" y="344" fill="#E5EDF6" font-family="Inter,Arial,sans-serif" font-size="22" font-weight="700">24.8k</text>
+  <text x="1241" y="344" fill="#8A9AB0" font-family="Inter,Arial,sans-serif" font-size="10">messages / sec</text>
+  <path d="M1184 376c16-16 25 6 39-2s19-29 34-13 21 7 31-4 23-5 41 2" stroke="#5EEAD4" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M1182 393h188" stroke="#25364C"/>
+  <text x="1182" y="420" fill="#8A9AB0" font-family="Inter,Arial,sans-serif" font-size="10">P95 latency</text>
+  <text x="1340" y="420" fill="#D1FAE5" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">42 ms</text>
+  <text x="1182" y="450" fill="#8A9AB0" font-family="Inter,Arial,sans-serif" font-size="10">Availability</text>
+  <text x="1330" y="450" fill="#D1FAE5" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">99.99%</text>
+  <rect x="1182" y="477" width="188" height="76" rx="11" fill="#142538"/>
+  <circle cx="1199" cy="497" r="4" fill="#34D399"/>
+  <text x="1211" y="500" fill="#C9D8E8" font-family="Inter,Arial,sans-serif" font-size="10">Healthy · 3 replicas</text>
+  <text x="1195" y="525" fill="#8394AA" font-family="Inter,Arial,sans-serif" font-size="9">Auto scale threshold</text>
+  <text x="1195" y="542" fill="#DCE6F2" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600">70% CPU utilization</text>
+  <rect x="225" y="756" width="1167" height="78" rx="16" fill="#111D2D" stroke="#304058"/>
+  <circle cx="258" cy="795" r="17" fill="#193D46"/>
+  <path d="m254 787 11 8-11 8v-16Z" fill="#5EEAD4"/>
+  <text x="291" y="789" fill="#E5EDF6" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="700">MESSAGE FLOW SIMULATION</text>
+  <text x="291" y="808" fill="#8292A8" font-family="Inter,Arial,sans-serif" font-size="9">User sends message to a group conversation</text>
+  <rect x="605" y="786" width="530" height="4" rx="2" fill="#293A50"/>
+  <rect x="605" y="786" width="314" height="4" rx="2" fill="#5EEAD4"/>
+  <circle cx="919" cy="788" r="7" fill="#99F6E4" stroke="#0D1726" stroke-width="3"/>
+  <text x="605" y="812" fill="#718198" font-family="Inter,Arial,sans-serif" font-size="9">0:02</text>
+  <text x="1104" y="812" fill="#718198" font-family="Inter,Arial,sans-serif" font-size="9">0:05</text>
+  <rect x="1172" y="774" width="194" height="42" rx="11" fill="#14263A"/>
+  <text x="1190" y="791" fill="#7F91A9" font-family="Inter,Arial,sans-serif" font-size="9">CURRENT HOP</text>
+  <text x="1190" y="807" fill="#D1FAE5" font-family="Inter,Arial,sans-serif" font-size="11" font-weight="600">Gateway → Chat Service</text>
+</svg>
